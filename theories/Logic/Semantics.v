@@ -273,6 +273,26 @@ Abbreviation agc p   := (gfp (agcF p)).
 Abbreviation egc p   := (gfp (egcF p)).
 #[global] Hint Constructors euc auc: ticl.
 
+(** Weaken the invariant of a global modality. *)
+Section AlwaysMono.
+  Context `{KMS: Kripke M E B} {X: Type}.
+  Abbreviation MP := (M E B X -> World E -> Prop).
+
+  Lemma agc_mono (p q : MP) :
+    (forall t w, p t w -> q t w) -> forall t w, agc p t w -> agc q t w.
+  Proof.
+    intro Hpq; refine (leq_gfp _ _ _ : agc p <= _); intros t w H; apply (gfp_pfp (agcF p)) in H.
+    destruct H as (Hp & Hs & Htr); split; [exact (Hpq _ _ Hp)|split; [exact Hs|exact Htr]].
+  Qed.
+
+  Lemma egc_mono (p q : MP) :
+    (forall t w, p t w -> q t w) -> forall t w, egc p t w -> egc q t w.
+  Proof.
+    intro Hpq; refine (leq_gfp _ _ _ : egc p <= _); intros t w H; apply (gfp_pfp (egcF p)) in H.
+    destruct H as (Hp & H'); split; [exact (Hpq _ _ Hp)|exact H'].
+  Qed.
+End AlwaysMono.
+
 (** * Semantics of TICL entailment *)
 (** We define the semantics of TICL entailment as a fixpoint over the structure of the TICL formulas. *)
 Section Entailment.

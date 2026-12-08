@@ -144,3 +144,24 @@ Proof.
   injection Hg as <-; constructor.
   apply CIH; rewrite REL; exact Ht0.
 Qed.
+
+(** The same holds for any positive number of guards per unfolding. *)
+Lemma guards_fixed_spin {E B : Type -> Type} {X : Type} k (t : ctree E B X) :
+  t ≅ guards (S k) t -> t ≅ CTree.spin.
+Proof.
+  assert (Hp : forall n (u v : ctree E B X), u ≅ v -> guards n u ≅ guards n v).
+  { induction n as [|n IH]; intros u v H; cbn [guards]; [exact H|apply guard_equ_node, IH, H]. }
+  assert (Hg : forall n (u : ctree E B X), guards n (Guard u) = Guard (guards n u)).
+  { induction n as [|n IH]; intro u; cbn [guards]; [reflexivity|now rewrite IH]. }
+  revert t; __coinduction_equ R CIH; intros t Ht.
+  pose proof Ht as Ht0.
+  step in Ht; cbn [guards] in Ht.
+  change (equb eq (equ eq) (observe t) (GuardF (guards k t))) in Ht.
+  change (equb eq (elem R) (observe t) (GuardF (CTree.spin : ctree E B X))).
+  remember (GuardF (guards k t)) as g eqn:Hgk in Ht; destruct Ht; try discriminate.
+  injection Hgk as ->; constructor.
+  apply CIH.
+  transitivity (guards k t); [exact REL|].
+  transitivity (guards k (guards (S k) t)); [apply Hp, Ht0|].
+  cbn [guards]; rewrite Hg; apply guard_equ_node, Hp; symmetry; exact REL.
+Qed.

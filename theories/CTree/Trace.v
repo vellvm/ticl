@@ -23,6 +23,23 @@ Definition label_logs {W} (labels : list (@label (writerE W))) : list W :=
 Definition label_taus {W} (labels : list (@label (writerE W))) : nat :=
   List.length (List.filter (fun l => match l with τ => true | _ => false end) labels).
 
+(** The label of one retained step: [None] is τ, [Some x] logs [x]. *)
+Definition step_label {W} (o : option W) : @label (writerE W) :=
+  match o with None => τ | Some x => obs (Log x) tt end.
+
+Definition step_logs {W} (o : option W) : list W :=
+  match o with None => [] | Some x => [x] end.
+
+Lemma step_label_inj {W} (o o' : option W) : step_label o = step_label o' -> o = o'.
+Proof.
+  intro H; apply (f_equal (fun l : @label (writerE W) =>
+    match l with obs (Log x) _ => Some x | _ => None end)) in H.
+  destruct o, o'; exact H.
+Qed.
+
+Lemma step_label_not_val {W X} (o : option W) (x : X) : step_label o <> val x.
+Proof. destruct o; discriminate. Qed.
+
 Fixpoint after_logs {W} (xs : list W) (w : World (writerE W)) : World (writerE W) :=
   match xs with
   | [] => w

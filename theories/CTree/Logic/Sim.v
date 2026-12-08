@@ -237,6 +237,26 @@ Section Framable.
           eapply guards_to_step_equ; [symmetry; apply Hq|]]; auto.
   Qed.
 
+  (** Framability respects tree equivalence. *)
+  Lemma framable_equ {A} (t u: ctree E B A) : t ≅ u -> Framable t -> Framable u.
+  Proof. intros H Ht; exact (proj1 (framable_chain_equ (R := chain_gfp _) t u H) Ht). Qed.
+
+  (** Removing finitely many guards preserves framability. *)
+  Lemma framable_guards {A} n (u: ctree E B A) : Framable (guards n u) -> Framable u.
+  Proof.
+    induction n as [|n IH]; cbn [guards]; [easy|intro H].
+    apply framable_unfold in H; cbn in H; ddestruction H; auto.
+  Qed.
+
+  (** A framable event node has an admissible event and framable continuations. *)
+  Lemma framable_vis_inv {A Y} (e: E Y) (k: Y -> ctree E B A) :
+    Framable (Vis e k) -> okE Y e /\ forall x, Framable (k x).
+  Proof. intro H; apply framable_unfold in H; cbn in H; ddestruction H; auto. Qed.
+
+  (** A framable step has a framable successor. *)
+  Lemma framable_step_inv {A} (t: ctree E B A) : Framable (Step t) -> Framable t.
+  Proof. intro H; apply framable_unfold in H; cbn in H; ddestruction H; auto. Qed.
+
 
   (** Returns are framable. *)
   Lemma fr_ret {A} (x: A) : Framable (Ret x: ctree E B A).

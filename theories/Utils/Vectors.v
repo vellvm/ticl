@@ -82,8 +82,8 @@ Proof.
 Qed.
 
 (** Pointwise agreement away from the removed slot survives the removal. *)
-Lemma vector_remove_pointwise {A n} (R : A -> A -> Prop)
-    (v1 v2 : vec (S n) A) (i : Fin.t (S n)) :
+Lemma vector_remove_pointwise {A B n} (R : A -> B -> Prop)
+    (v1 : vec (S n) A) (v2 : vec (S n) B) (i : Fin.t (S n)) :
   (forall j, i <> j -> R (Vector.nth v1 j) (Vector.nth v2 j)) ->
   forall j, R (Vector.nth (vector_remove v1 i) j)
               (Vector.nth (vector_remove v2 i) j).

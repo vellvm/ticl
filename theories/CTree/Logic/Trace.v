@@ -430,3 +430,70 @@ Section EmitBatches.
     apply Hsuffix; exists i, []; split; [exact Hi|]; split; [exact Hd|reflexivity].
   Qed.
 End EmitBatches.
+
+(** ** Retained steps as Kripke transitions *)
+
+Lemma step_label_ktrans {W B X} (o : option W) (t u : ctreeW W B X) w :
+  trans (step_label o) t u -> not_done w -> ktrans t w u (after_logs (step_logs o) w).
+Proof. destruct o; cbn; intros; [apply KtransObs|apply KtransTau]; assumption. Qed.
+
+Lemma ktrans_step_label {W B X} (t u : ctreeW W B X) w v :
+  ktrans t w u v -> not_done v ->
+  exists o, trans (step_label o) t u /\ v = after_logs (step_logs o) w.
+Proof.
+  intros HT Hv; change (ktrans_ t w u v) in HT.
+  inversion HT as [t0 u0 w0 Hw Ht|Y e x t0 u0 w0 Hw Ht|x t0 u0 Ht|Y e x r t0 u0 Ht];
+    subst; try solve [inversion Hv].
+  - exists None; split; [exact Ht|reflexivity].
+  - destruct e as [o]; destruct x; exists (Some o); split; [exact Ht|reflexivity].
+Qed.
+
+(** A transition into a finished world returns a value. *)
+Lemma ktrans_dead {E B X} (t u : ctree E B X) w v :
+  ktrans t w u v -> ~ not_done v ->
+  exists x : X, trans (val x) t u /\ done_with (fun (r : X) p => r = x /\ p = w) v.
+Proof.
+  intros HT Hv; change (ktrans_ t w u v) in HT.
+  inversion HT as [t0 u0 w0 Hw Ht|Y e y t0 u0 w0 Hw Ht|x t0 u0 Ht|Y e y x t0 u0 Ht]; subst.
+  - contradiction.
+  - exfalso; apply Hv; constructor.
+  - exists x; split; [exact Ht|constructor; split; reflexivity].
+  - exists x; split; [exact Ht|constructor; split; reflexivity].
+Qed.
+
+(** ** Deterministic transitions *)
+
+(** Every two transitions carry the same label to bisimilar targets. *)
+Definition trans_det {E B X} (t : ctree E B X) : Prop :=
+  forall l l' u u', trans l t u -> trans l' t u' -> l = l' /\ u ~ u'.
+
+Lemma trans_det_sbisim {E B X} (t u : ctree E B X) : t ~ u -> trans_det t -> trans_det u.
+Proof.
+  intros Htu D l l' u1 u2 H1 H2.
+  assert (Hback : forall l0 u0, trans l0 u u0 -> exists t0, trans l0 t t0 /\ t0 ~ u0).
+  { intros l0 u0 H; pose proof Htu as S; step in S; destruct S as [_ Hb]; cbn in Hb.
+    edestruct Hb as (l1 & t0 & TR & Hsb & <-); [exact H|]; exists t0; split; assumption. }
+  destruct (Hback _ _ H1) as (v1 & Hv1 & E1), (Hback _ _ H2) as (v2 & Hv2 & E2).
+  destruct (D _ _ _ _ Hv1 Hv2) as [-> Ev]; split; [reflexivity|].
+  rewrite <- E1, Ev, E2; reflexivity.
+Qed.
+
+(** Guards and one log: the log is the only transition. *)
+Lemma trans_guards_log_inv {W B X} m o (t u : ctreeW W B X) l :
+  trans l (guards m (emit_list [o] t)) u -> l = step_label (Some o) /\ u ≅ t.
+Proof.
+  induction m as [|m IH]; cbn [guards]; intro H.
+  - rewrite emit_list_cons in H; apply trans_vis_inv in H as ([] & Hu & ->).
+    split; [reflexivity|exact Hu].
+  - apply trans_guard_inv in H; exact (IH H).
+Qed.
+
+Lemma trans_det_guards_log {W B X} m o (t : ctreeW W B X) :
+  trans_det (guards m (emit_list [o] t)).
+Proof.
+  intros l l' u u' H H'.
+  destruct (trans_guards_log_inv _ _ _ _ _ H) as [-> Hu].
+  destruct (trans_guards_log_inv _ _ _ _ _ H') as [-> Hu'].
+  split; [reflexivity|rewrite Hu, Hu'; reflexivity].
+Qed.
+

@@ -237,89 +237,8 @@ Print Assumptions TICL.CTree.Interp.CSL.Owned.prim_reflect_joined.
 Check TICL.Lang.CoCSL.Owned.owned_fork_runner.
 Print Assumptions TICL.Lang.CoCSL.Owned.owned_fork_runner.
 
-Check TICL.CTree.Interp.CSL.Owned.owned_interp_action.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_action.
-
-Check TICL.Lang.CoCSL.Asep.global_hau_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_hau_split.
-
-Check TICL.Lang.CoCSL.Asep.global_heu_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_heu_split.
-
-Check TICL.Lang.CoCSL.Asep.global_han_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_han_split.
-
-Check TICL.Lang.CoCSL.Asep.global_hag_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_hag_split.
-
-Check TICL.Lang.CoCSL.Asep.global_heg_fair_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_heg_fair_split.
-
-Check TICL.Lang.CoCSL.Asep.global_heg_fair_one.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_heg_fair_one.
-
-Check TICL.Lang.CoCSL.Asep.global_hdone_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_hdone_split.
-
-Check TICL.Lang.CoCSL.Asep.global_hret_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_hret_split.
-
-Check TICL.CTree.Interp.CSL.Owned.same_view_equivalence.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.same_view_equivalence.
-
-Check TICL.CTree.Interp.CSL.Owned.owned_equ_same_view.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_equ_same_view.
-
-Check TICL.CTree.Interp.CSL.Owned.same_view_project.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.same_view_project.
-
-Check examples.CSL.Frame.Separation.NextRegression.unequal_lineage_counts_not_uniform.
-Print Assumptions examples.CSL.Frame.Separation.NextRegression.unequal_lineage_counts_not_uniform.
-
-Check TICL.Lang.CoCSL.Asep.global_han_owned.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_han_owned.
-
-Check TICL.Lang.CoCSL.Asep.global_hen_owned.
-Print Assumptions TICL.Lang.CoCSL.Asep.global_hen_owned.
-
-Check TICL.Lang.CoCSL.Asep.weak_han_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_han_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_hen_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_hen_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_hau_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_hau_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_heu_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_heu_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_hag_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_hag_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_heg_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_heg_to_local.
-
-Check TICL.Lang.CoCSL.Asep.weak_hret_to_local.
-Print Assumptions TICL.Lang.CoCSL.Asep.weak_hret_to_local.
-
-Check TICL.Lang.CoCSL.Asep.fork_hau_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_hau_split.
-
-Check TICL.Lang.CoCSL.Asep.fork_heu_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_heu_split.
-
-Check TICL.Lang.CoCSL.Asep.fork_hau_split_view.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_hau_split_view.
-
-Check TICL.Lang.CoCSL.Asep.fork_han_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_han_split.
-
-Check TICL.Lang.CoCSL.Asep.fork_hag_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_hag_split.
-
-Check TICL.Lang.CoCSL.Asep.fork_heg_fair_split.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_heg_fair_split.
+Check TICL.CTree.Interp.CSL.Owned.prim_resp_project.
+Print Assumptions TICL.CTree.Interp.CSL.Owned.prim_resp_project.
 
 Check examples.CSL.Frame.Separation.FiniteRegression.fork_run_nd_trace.
 Print Assumptions examples.CSL.Frame.Separation.FiniteRegression.fork_run_nd_trace.
@@ -327,17 +246,14 @@ Print Assumptions examples.CSL.Frame.Separation.FiniteRegression.fork_run_nd_tra
 Check TICL.CTree.Logic.Sim.sbisim_csim.
 Print Assumptions TICL.CTree.Logic.Sim.sbisim_csim.
 
-Check TICL.CTree.Interp.CSL.Owned.owned_interp_trans_forward.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_trans_forward.
+Check TICL.CTree.Interp.CSL.Owned.owned_trans_forward.
+Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_trans_forward.
 
-Check TICL.CTree.Interp.CSL.Owned.owned_interp_visible.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_visible.
+Check TICL.CTree.Interp.CSL.Owned.owned_local_lift.
+Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_local_lift.
 
-Check TICL.CTree.Interp.CSL.Owned.owned_interp_terminal_trans.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_terminal_trans.
-
-Check TICL.CTree.Interp.CSL.Owned.owned_interp_silent.
-Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_silent.
+Check TICL.CTree.Interp.CSL.Owned.owned_move_select.
+Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_move_select.
 
 Check TICL.CTree.Interp.CSL.Owned.owned_interp_select.
 Print Assumptions TICL.CTree.Interp.CSL.Owned.owned_interp_select.
@@ -351,38 +267,44 @@ Print Assumptions TICL.Lang.CoCSL.Asep.owned_ticl_transport.
 Check TICL.Lang.CoCSL.Asep.fork_ticl.
 Print Assumptions TICL.Lang.CoCSL.Asep.fork_ticl.
 
-Check TICL.Lang.CoCSL.Asep.owned_haf_done_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.owned_haf_done_ticl.
+Check TICL.Lang.CoCSL.Asep.fork_auc_split.
+Print Assumptions TICL.Lang.CoCSL.Asep.fork_auc_split.
 
-Check TICL.Lang.CoCSL.Asep.owned_hef_done_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.owned_hef_done_ticl.
+Check TICL.Lang.CoCSL.Asep.fork_euc_split.
+Print Assumptions TICL.Lang.CoCSL.Asep.fork_euc_split.
 
-Check TICL.Lang.CoCSL.Asep.owned_hag_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.owned_hag_ticl.
+Check TICL.Lang.CoCSL.Asep.fork_anc_split.
+Print Assumptions TICL.Lang.CoCSL.Asep.fork_anc_split.
 
-Check TICL.Lang.CoCSL.Asep.owned_heg_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.owned_heg_ticl.
+Check TICL.Lang.CoCSL.Asep.fork_agc_split.
+Print Assumptions TICL.Lang.CoCSL.Asep.fork_agc_split.
 
-Check TICL.Lang.CoCSL.Asep.fork_haf_done_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_haf_done_ticl.
+Check TICL.Lang.CoCSL.Asep.fork_ret_split.
+Print Assumptions TICL.Lang.CoCSL.Asep.fork_ret_split.
 
-Check TICL.Lang.CoCSL.Asep.fork_hef_done_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_hef_done_ticl.
+Check examples.CSL.Frame.Active.TerminationActiveRegression.both_af_final_cells_split.
+Print Assumptions examples.CSL.Frame.Active.TerminationActiveRegression.both_af_final_cells_split.
 
-Check TICL.Lang.CoCSL.Asep.fork_hag_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_hag_ticl.
+Check examples.CSL.Frame.Active.TerminationActiveRegression.both_ef_final_cells_split.
+Print Assumptions examples.CSL.Frame.Active.TerminationActiveRegression.both_ef_final_cells_split.
 
-Check TICL.Lang.CoCSL.Asep.fork_heg_ticl.
-Print Assumptions TICL.Lang.CoCSL.Asep.fork_heg_ticl.
+Check examples.CSL.Frame.Active.TerminationActiveRegression.both_af_final_cells_fork_split.
+Print Assumptions examples.CSL.Frame.Active.TerminationActiveRegression.both_af_final_cells_fork_split.
+
+Check examples.CSL.Frame.Active.AsyncNextRegression.asynchronous_AN_split.
+Print Assumptions examples.CSL.Frame.Active.AsyncNextRegression.asynchronous_AN_split.
+
+Check examples.CSL.Frame.Active.AlwaysActiveRegression.solo_agc_split.
+Print Assumptions examples.CSL.Frame.Active.AlwaysActiveRegression.solo_agc_split.
+
+Check examples.CSL.Frame.Separation.AlwaysRegression.boundary_no_release.
+Print Assumptions examples.CSL.Frame.Separation.AlwaysRegression.boundary_no_release.
 
 Check examples.CSL.Frame.Separation.FiniteTiclRegression.finite_raw_af_done.
 Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.finite_raw_af_done.
 
 Check examples.CSL.Frame.Separation.FiniteTiclRegression.finite_raw_ef_done.
 Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.finite_raw_ef_done.
-
-Check examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_zero_owned_actions.
-Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_zero_owned_actions.
 
 Check examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_raw_value_transition.
 Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_raw_value_transition.
@@ -393,23 +315,14 @@ Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_no
 Check examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_raw_af_done.
 Print Assumptions examples.CSL.Frame.Separation.FiniteTiclRegression.terminal_raw_af_done.
 
-Check examples.CSL.Frame.Separation.AlwaysTiclRegression.loops_raw_ag.
-Print Assumptions examples.CSL.Frame.Separation.AlwaysTiclRegression.loops_raw_ag.
+Check examples.CSL.Frame.Active.AlwaysActiveRegression.loops_raw_ag.
+Print Assumptions examples.CSL.Frame.Active.AlwaysActiveRegression.loops_raw_ag.
 
-Check examples.CSL.Frame.Separation.AlwaysTiclRegression.loops_raw_eg.
-Print Assumptions examples.CSL.Frame.Separation.AlwaysTiclRegression.loops_raw_eg.
-
-Check examples.CSL.Frame.Separation.AlwaysTiclRegression.fair_exec_infinitely_visible.
-Print Assumptions examples.CSL.Frame.Separation.AlwaysTiclRegression.fair_exec_infinitely_visible.
+Check examples.CSL.Frame.Active.CommonEGActiveRegression.loops_raw_eg.
+Print Assumptions examples.CSL.Frame.Active.CommonEGActiveRegression.loops_raw_eg.
 
 Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_admissible.
 Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_admissible.
-
-Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_owned_hag.
-Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_owned_hag.
-
-Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_focused_owned_hag.
-Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_focused_owned_hag.
 
 Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_erasure_stuck.
 Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_erasure_stuck.
@@ -422,15 +335,6 @@ Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_lo
 
 Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_original_no_ag.
 Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_loop_original_no_ag.
-
-Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_run.
-Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_run.
-
-Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_infinitely_reads.
-Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_infinitely_reads.
-
-Check examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_not_infinitely_visible.
-Print Assumptions examples.CSL.Frame.Separation.SilentReadTiclRegression.read_forever_not_infinitely_visible.
 
 Check examples.CSL.Frame.AF.af_two_procs_rr.
 Print Assumptions examples.CSL.Frame.AF.af_two_procs_rr.
@@ -579,6 +483,36 @@ Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_euc_ret_compose.
 Check TICL.CTree.Interp.CSL.Asep.asep_egc_run.
 Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_egc_run.
 
+Check TICL.CTree.Interp.CSL.Asep.asep_auc_project.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_auc_project.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_euc_project.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_euc_project.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_anc_project.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_anc_project.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_agc_project.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_agc_project.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_egc_project.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_egc_project.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_ret_split.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_ret_split.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_auc_split.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_auc_split.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_euc_split.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_euc_split.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_anc_split.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_anc_split.
+
+Check TICL.CTree.Interp.CSL.Asep.asep_agc_split.
+Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_agc_split.
+
 Check TICL.CTree.Interp.CSL.Asep.asep_af_ret_compose.
 Print Assumptions TICL.CTree.Interp.CSL.Asep.asep_af_ret_compose.
 
@@ -648,8 +582,6 @@ Print Assumptions examples.CSL.Frame.Active.AsyncNextRegression.asynchronous_EN.
 Check examples.CSL.Frame.Active.AsyncNextRegression.global_next_retains_failed_target.
 Print Assumptions examples.CSL.Frame.Active.AsyncNextRegression.global_next_retains_failed_target.
 
-Check examples.CSL.Frame.Active.AsyncNextRegression.global_next_exactly_one_action.
-Print Assumptions examples.CSL.Frame.Active.AsyncNextRegression.global_next_exactly_one_action.
 
 Check examples.CSL.Frame.Active.TerminationActiveRegression.termination_inv_init.
 Print Assumptions examples.CSL.Frame.Active.TerminationActiveRegression.termination_inv_init.
@@ -693,8 +625,6 @@ Print Assumptions examples.CSL.Frame.Active.CommonEGActiveRegression.fair_local_
 Check examples.CSL.Frame.Active.CommonEGActiveRegression.common_visible_execution_eg.
 Print Assumptions examples.CSL.Frame.Active.CommonEGActiveRegression.common_visible_execution_eg.
 
-Check examples.CSL.Frame.Active.CommonEGActiveRegression.silent_reads_are_not_visible_recurrence.
-Print Assumptions examples.CSL.Frame.Active.CommonEGActiveRegression.silent_reads_are_not_visible_recurrence.
 
 Check examples.CSL.Frame.Active.TransientActiveRegression.phase_inv_init.
 Print Assumptions examples.CSL.Frame.Active.TransientActiveRegression.phase_inv_init.

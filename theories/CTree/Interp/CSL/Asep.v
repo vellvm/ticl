@@ -3,7 +3,7 @@ From Stdlib Require Import List Relations Arith.PeanoNat Lia Classes.Morphisms
 From Coinduction Require Import all.
 From TICL Require Import CTree.Interp.CSL.Owned
   CTree.Interp.Yield.SBisim CTree.Interp.Yield.Nondeterministic
-  CTree.Interp.State.Mod CTree.Interp.Yield.Mod CTree.Logic.Trans CTree.Trace
+  CTree.Interp.State.Mod CTree.Interp.Yield.Mod CTree.Logic.Trans CTree.Trace CTree.Logic.Trace
   CTree.Logic.CanStep CTree.Logic.EG
   Logic.World Logic.Setoid Logic.Semantics Utils.Pcm Utils.Execution Utils.Relations.
 
@@ -74,27 +74,38 @@ Record AsepState := {
 }.
 
 Definition asep_state_ok (s : AsepState) : Prop :=
-  active_erasable (as_cfg s) /\ not_done (as_global s) /\
+  erasable (as_cfg s) /\ not_done (as_global s) /\
   forall i, not_done (as_local s i).
 
-Definition asep_advance (s : AsepState) (a : OwnedAction)
-    (d : OwnedCfg) : AsepState :=
-  {| as_cfg := d;
-     as_global := after_logs (action_logs a (joined_heap d)) (as_global s);
-     as_local := fun i =>
-       if side_eqb (owner a) i then
-         after_logs
-           (action_logs (project_action i (as_cfg s) a)
-             (joined_heap (project i d))) (as_local s i)
-       else as_local s i |}.
+(** Same configuration up to a stutter, same worlds. *)
+Definition asep_stutter (s s' : AsepState) : Prop :=
+  owned_stutter (as_cfg s) (as_cfg s') /\
+  as_global s' = as_global s /\ forall i, as_local s' i = as_local s i.
 
-Definition asep_step (s : AsepState) (a : OwnedAction)
-    (s' : AsepState) : Prop :=
-  owned_step (as_cfg s) a (as_cfg s') /\
-  s' = asep_advance s a (as_cfg s').
+(** One retained raw transition of lineage [i], with the worlds it observes. *)
+Definition asep_move (i : side) (s s' : AsepState) : Prop :=
+  exists og ol, owned_move i (as_cfg s) og ol (as_cfg s') /\
+    as_global s' = after_logs (step_logs og) (as_global s) /\
+    as_local s' i = after_logs (step_logs ol) (as_local s i) /\
+    as_local s' (other i) = as_local s (other i).
+
+Definition asep_frontier (s s' : AsepState) : Prop := exists i, asep_move i s s'.
 
 Definition asep_closed (I : AsepState -> Prop) : Prop :=
-  forall s a s', asep_state_ok s -> I s -> asep_step s a s' -> I s'.
+  forall s s', asep_state_ok s -> I s -> asep_stutter s s' \/ asep_frontier s s' -> I s'.
+
+Definition asep_advance (s : AsepState) (i : side)
+    (og ol : option (CSLObs (nat * nat))) (d : OwnedCfg) : AsepState :=
+  {| as_cfg := d; as_global := after_logs (step_logs og) (as_global s);
+     as_local := fun j => if side_eqb i j
+       then after_logs (step_logs ol) (as_local s j) else as_local s j |}.
+
+Definition asep_restate (s : AsepState) (d : OwnedCfg) : AsepState :=
+  {| as_cfg := d; as_global := as_global s; as_local := as_local s |}.
+
+(** Scheduler-free run steps: [None] stutters, [Some i] moves lineage [i]. *)
+Definition asep_run_step (a : option side) (s : AsepState) (_ : unit) (s' : AsepState) : Prop :=
+  match a with Some i => asep_move i s s' | None => asep_stutter s s' end.
 
 Definition local_obligation (i : side) (P : AsepPred)
     (s : AsepState) : assn ManagedHeap :=
@@ -115,19 +126,64 @@ Definition asep_pred_ok (P : AsepPred) : Prop :=
   (forall t w, P t w -> not_done w) /\
   Proper (sbisim eq ==> eq ==> iff) P.
 
-Lemma asep_state_ok_step (s : AsepState) (a : OwnedAction) (s' : AsepState) :
-  asep_state_ok s -> asep_step s a s' -> asep_state_ok s'.
+Lemma asep_advance_self s i og ol d :
+  as_local (asep_advance s i og ol d) i = after_logs (step_logs ol) (as_local s i).
+Proof. cbn; rewrite (proj2 (side_eqb_spec i i) eq_refl); reflexivity. Qed.
+
+Lemma asep_advance_other s i og ol d :
+  as_local (asep_advance s i og ol d) (other i) = as_local s (other i).
+Proof. destruct i; reflexivity. Qed.
+
+Lemma asep_move_advance i s og ol d :
+  owned_move i (as_cfg s) og ol d -> asep_move i s (asep_advance s i og ol d).
 Proof.
-  intros (He & Hw & Hl) (Hs & E).
-  pose proof (active_erasable_step _ _ _ He Hs) as He'.
-  unfold asep_state_ok; split; [exact He'|].
-  rewrite E; cbn [asep_advance as_global as_local as_cfg]; split; [apply after_logs_not_done, Hw|].
-  intro i; cbn [asep_advance as_local];
-    destruct (side_eqb (owner a) i); [apply after_logs_not_done|]; apply Hl.
+  intro H; exists og, ol; split; [exact H|split; [reflexivity|]].
+  split; [apply asep_advance_self|apply asep_advance_other].
+Qed.
+
+Lemma asep_stutter_restate s d :
+  owned_stutter (as_cfg s) d -> asep_stutter s (asep_restate s d).
+Proof. intro H; split; [exact H|split; [reflexivity|intro; reflexivity]]. Qed.
+
+Lemma asep_stutter_refl s : erasable (as_cfg s) -> asep_stutter s s.
+Proof.
+  intro He; split; [apply owned_stutter_refl, He|split; [reflexivity|intro; reflexivity]].
+Qed.
+
+Lemma asep_stutter_trans s s' s'' :
+  asep_stutter s s' -> asep_stutter s' s'' -> asep_stutter s s''.
+Proof.
+  intros (H1 & G1 & L1) (H2 & G2 & L2).
+  split; [exact (owned_stutter_trans _ _ _ H1 H2)|].
+  split; [congruence|intro i; rewrite L2; apply L1].
+Qed.
+
+Lemma asep_stutter_global s s' :
+  asep_stutter s s' -> owned_interp (as_cfg s) ~ owned_interp (as_cfg s').
+Proof. intros ((_ & _ & G & _) & _); exact G. Qed.
+
+Lemma asep_stutter_local s s' i :
+  asep_stutter s s' ->
+  owned_interp (project i (as_cfg s)) ~ owned_interp (project i (as_cfg s')).
+Proof. intros ((_ & _ & _ & L) & _); apply L. Qed.
+
+Lemma asep_state_ok_stutter s s' : asep_state_ok s -> asep_stutter s s' -> asep_state_ok s'.
+Proof.
+  intros (_ & Hw & Hl) ((_ & He & _) & Eg & El); split; [exact He|].
+  rewrite Eg; split; [exact Hw|intro i; rewrite El; apply Hl].
+Qed.
+
+Lemma asep_state_ok_frontier s s' : asep_state_ok s -> asep_frontier s s' -> asep_state_ok s'.
+Proof.
+  intros (_ & Hw & Hl) (i & og & ol & (_ & He & _) & Eg & Ei & Eo); split; [exact He|].
+  rewrite Eg; split; [apply after_logs_not_done, Hw|].
+  intro j; destruct (side_eq_dec j i) as [->|Hj].
+  - rewrite Ei; apply after_logs_not_done, Hl.
+  - replace j with (other i) by (destruct i, j; cbn; congruence); rewrite Eo; apply Hl.
 Qed.
 
 Lemma asep_closed_true : asep_closed (fun _ => True).
-Proof. intros s a s' Hok HI Hs; constructor. Qed.
+Proof. intros s s' _ _ _; constructor. Qed.
 
 Lemma local_obligation_proper (i : side) (P : AsepPred) (s : AsepState) :
   AProper (local_obligation i P s).
@@ -154,7 +210,7 @@ Lemma asep_at_intro (I : AsepState -> Prop) (P Q : AsepPred) (s : AsepState) :
   asep_at I P Q s.
 Proof.
   intros Hok HI HC HP; split; [exact Hok|]; split; [exact HI|].
-  apply (proj2 (asep_local_pinned s P Q (proj1 (proj1 (proj1 Hok))))); auto.
+  apply (proj2 (asep_local_pinned s P Q (proj1 (proj1 Hok)))); auto.
 Qed.
 
 Lemma asep_at_inv (I : AsepState -> Prop) (P Q : AsepPred) (s : AsepState) :
@@ -164,7 +220,7 @@ Lemma asep_at_inv (I : AsepState -> Prop) (P Q : AsepPred) (s : AsepState) :
   Q (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
 Proof.
   intros (Hok & HI & Hsep).
-  pose proof (proj1 (proj1 (proj1 Hok))) as Hwf.
+  pose proof (proj1 (proj1 Hok)) as Hwf.
   apply (proj1 (asep_local_pinned s P Q Hwf)) in Hsep.
   exact (conj Hok (conj Hwf (conj HI Hsep))).
 Qed.
@@ -248,106 +304,50 @@ Proof.
       (HP := EP) t u E w w eq_refl).
 Qed.
 
-Definition owner_visible (i : side) (c : OwnedCfg) (a : OwnedAction) (c' : OwnedCfg) : Prop :=
-  owner a = i /\ erase_action_label a (joined_heap c') <> None.
-
-Definition asep_silent (s s' : AsepState) : Prop :=
-  exists a, asep_step s a s' /\
-    erase_action_label a (joined_heap (as_cfg s')) = None.
-
-Definition asep_frontier (s s' : AsepState) : Prop :=
-  exists mid a,
-    clos_refl_trans _ asep_silent s mid /\
-    asep_step mid a s' /\
-    erase_action_label a (joined_heap (as_cfg s')) <> None.
-
-Lemma asep_silent_lift (s : AsepState) (d : OwnedCfg) :
-  clos_refl_trans _ silent_next (as_cfg s) d ->
-  exists s', clos_refl_trans _ asep_silent s s' /\ as_cfg s' = d.
-Proof.
-  intro H; remember (as_cfg s) as c eqn:E; revert s E.
-  induction H as [c d (a & Hs & Hl)|c|c d e H1 IH1 H2 IH2]; intros s E.
-  - subst c; exists (asep_advance s a d); split; [|reflexivity].
-    apply rt_step; exists a; split; [split; [exact Hs|reflexivity]|exact Hl].
-  - exists s; split; [apply rt_refl|symmetry; exact E].
-  - destruct (IH1 s E) as (mid & Hmid & Emid).
-    destruct (IH2 mid (eq_sym Emid)) as (s' & Hs' & Es').
-    exists s'; split; [eapply rt_trans; eauto|exact Es'].
-Qed.
-
-Lemma asep_silent_cfg s s' :
-  clos_refl_trans _ asep_silent s s' ->
-  clos_refl_trans _ silent_next (as_cfg s) (as_cfg s').
-Proof.
-  intro H; induction H as [s s' (a & (Hs & E) & Hl)|s|s mid s' H1 IH1 H2 IH2].
-  - apply rt_step; exists a; auto.
-  - apply rt_refl.
-  - eapply rt_trans; eauto.
-Qed.
-
-Lemma asep_silent_worlds (s s' : AsepState) :
-  clos_refl_trans _ asep_silent s s' ->
-  as_global s' = as_global s /\ forall i, as_local s' i = as_local s i.
-Proof.
-  intro H; induction H as [s s' (a & (Hs & E) & Hl)|s|s mid s' H1 IH1 H2 IH2].
-  - rewrite E; cbn [asep_advance as_global as_local as_cfg]; split.
-    + unfold action_logs; rewrite Hl; reflexivity.
-    + intro i; cbn [asep_advance as_global as_local as_cfg];
-      destruct (side_eqb (owner a) i); [|reflexivity].
-      unfold action_logs; rewrite (proj2 (owned_project_label_none i (as_cfg s) a
-        (joined_heap (as_cfg s')) (joined_heap (project i (as_cfg s')))) Hl).
-      reflexivity.
-  - split; reflexivity.
-  - destruct IH1 as [Eg El], IH2 as [Eg' El']; split; [congruence|].
-    intro i; rewrite El', El; reflexivity.
-Qed.
-
 Lemma asep_closed_silent (I : AsepState -> Prop) (s s' : AsepState) :
   asep_closed I -> asep_state_ok s -> I s ->
-  clos_refl_trans _ asep_silent s s' -> asep_state_ok s' /\ I s'.
+  asep_stutter s s' -> asep_state_ok s' /\ I s'.
 Proof.
-  intros Hclosed Hok HI H; revert Hok HI.
-  induction H as [s s' (a & Hs & Hl)|s|s mid s' H1 IH1 H2 IH2]; intros Hok HI.
-  - split; [eapply asep_state_ok_step|eapply Hclosed]; eauto.
-  - auto.
-  - destruct (IH1 Hok HI); apply IH2; assumption.
+  intros Hclosed Hok HI H; split; [exact (asep_state_ok_stutter _ _ Hok H)|].
+  exact (Hclosed s s' Hok HI (or_introl H)).
 Qed.
 
 Lemma asep_closed_frontier (I : AsepState -> Prop) (s s' : AsepState) :
   asep_closed I -> asep_state_ok s -> I s ->
   asep_frontier s s' -> asep_state_ok s' /\ I s'.
 Proof.
-  intros Hclosed Hok HI (mid & a & Hsil & Hs & Hl).
-  destruct (asep_closed_silent I s mid Hclosed Hok HI Hsil) as [Hokm HIm].
-  split; [eapply asep_state_ok_step|eapply Hclosed]; eauto.
+  intros Hclosed Hok HI H; split; [exact (asep_state_ok_frontier _ _ Hok H)|].
+  exact (Hclosed s s' Hok HI (or_intror H)).
 Qed.
 
-Lemma asep_invisible (s : AsepState) (a : OwnedAction) (s' : AsepState) i :
-  asep_state_ok s -> asep_step s a s' ->
-  ~ owner_visible i (as_cfg s) a (as_cfg s') ->
-  owned_interp (project i (as_cfg s)) ~ owned_interp (project i (as_cfg s')) /\
-  as_local s' i = as_local s i.
+Lemma asep_move_local (s s' : AsepState) i :
+  asep_state_ok s -> asep_move i s s' ->
+  exists u, ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u (as_local s' i) /\
+    u ~ owned_interp (project i (as_cfg s')).
 Proof.
-  intros (He & Hw & Hl) (Hs & E) Hnot.
-  destruct (side_eq_dec (owner a) i) as [Ho|Ho].
-  - assert (Hnone : erase_action_label a (joined_heap (as_cfg s')) = None).
-    { destruct (erase_action_label a (joined_heap (as_cfg s'))) as [l|] eqn:El;
-        [exfalso; apply Hnot; split; [exact Ho|rewrite El; discriminate]|reflexivity]. }
-    split.
-    + eapply owned_silent_local; [exact He|apply rt_step; exists a; auto].
-    + rewrite E; cbn [asep_advance as_global as_local as_cfg]; rewrite (proj2 (side_eqb_spec _ _) Ho).
-      unfold action_logs; rewrite (proj2 (owned_project_label_none i (as_cfg s) a
-        (joined_heap (as_cfg s')) (joined_heap (project i (as_cfg s')))) Hnone).
-      reflexivity.
-  - split.
-    + apply owned_interp_equ; symmetry; eapply owned_step_foreign; eauto.
-    + rewrite E; cbn [asep_advance as_global as_local as_cfg]; destruct (side_eqb (owner a) i) eqn:Eb;
-        [apply side_eqb_spec in Eb; contradiction|reflexivity].
+  intros (_ & _ & Hl) (og & ol & (_ & _ & _ & _ & (U & HU & EU) & _) & _ & Ei & _).
+  exists U; split; [rewrite Ei; exact (step_label_ktrans _ _ _ _ HU (Hl i))|exact EU].
 Qed.
 
-Lemma asep_local_step_inv (s : AsepState) (a : OwnedAction)
-    (s' : AsepState) (i : side) :
-  asep_state_ok s -> asep_step s a s' ->
+Lemma asep_move_global (s s' : AsepState) i :
+  asep_state_ok s -> asep_move i s s' ->
+  exists u, ktrans (owned_interp (as_cfg s)) (as_global s) u (as_global s') /\
+    u ~ owned_interp (as_cfg s').
+Proof.
+  intros (_ & Hw & _) (og & ol & (_ & _ & _ & (T & HT & ET) & _) & Eg & _).
+  exists T; split; [rewrite Eg; exact (step_label_ktrans _ _ _ _ HT Hw)|exact ET].
+Qed.
+
+Lemma asep_move_foreign (s s' : AsepState) i :
+  asep_move i s s' ->
+  owned_interp (project (other i) (as_cfg s)) ~ owned_interp (project (other i) (as_cfg s')) /\
+  as_local s' (other i) = as_local s (other i).
+Proof.
+  intros (og & ol & (_ & _ & _ & _ & _ & Ho) & _ & _ & Eo); split; [symmetry; exact Ho|exact Eo].
+Qed.
+
+Lemma asep_local_step_inv (s s' : AsepState) (i : side) :
+  asep_state_ok s -> asep_stutter s s' \/ asep_frontier s s' ->
   (owned_interp (project i (as_cfg s)) ~ owned_interp (project i (as_cfg s')) /\
    as_local s' i = as_local s i) \/
   exists u,
@@ -355,18 +355,29 @@ Lemma asep_local_step_inv (s : AsepState) (a : OwnedAction)
       u (as_local s' i) /\
     u ~ owned_interp (project i (as_cfg s')).
 Proof.
-  intros Hok Hstep.
-  destruct (side_eq_dec (owner a) i) as [Ho|Ho];
-    destruct (erase_action_label a (joined_heap (as_cfg s'))) as [l|] eqn:Hl.
-  - right; destruct (owned_owner_ktrans _ _ _ i (as_local s i)
-      (proj1 Hok) (proj1 Hstep) Ho ltac:(rewrite Hl; discriminate)
-      (proj2 (proj2 Hok) i)) as (u & Hu & Eu).
-    exists u; split; [|exact Eu].
-    rewrite (proj2 Hstep); cbn [asep_advance as_global as_local as_cfg];
-      rewrite (proj2 (side_eqb_spec _ _) Ho); exact Hu.
-  - left; eapply asep_invisible; eauto; intros [_ H]; contradiction.
-  - left; eapply asep_invisible; eauto; intros [H _]; contradiction.
-  - left; eapply asep_invisible; eauto; intros [H _]; contradiction.
+  intros Hok [Hs|(j & Hm)].
+  - left; split; [exact (asep_stutter_local _ _ i Hs)|apply (proj2 (proj2 Hs))].
+  - destruct (side_eq_dec j i) as [<-|Hj]; [right; exact (asep_move_local _ _ j Hok Hm)|left].
+    replace i with (other j) by (destruct i, j; cbn; congruence).
+    exact (asep_move_foreign _ _ j Hm).
+Qed.
+
+(** A live shared transition is a stutter followed by one move of a ready lineage. *)
+Lemma asep_visible_forward_ready (s : AsepState) t' w' :
+  asep_state_ok s ->
+  ktrans (owned_interp (as_cfg s)) (as_global s) t' w' -> not_done w' ->
+  exists d s' i, asep_stutter s d /\ owned_side_ready i (as_cfg d) /\
+    asep_move i d s' /\ t' ~ owned_interp (as_cfg s') /\ w' = as_global s'.
+Proof.
+  intros Hok HT Hw'.
+  destruct (ktrans_step_label _ _ _ _ HT Hw') as (o & Ho & ->).
+  destruct (owned_trans_forward _ _ _ (proj1 Hok) Ho)
+    as [(d & i & og & ol & c' & Hst & Hr & Hm & Hl & ET)|(d & _ & _ & Hl & _)];
+    [|exfalso; exact (step_label_not_val _ _ Hl)].
+  apply step_label_inj in Hl; subst o.
+  exists (asep_restate s d), (asep_advance (asep_restate s d) i og ol c'), i.
+  split; [exact (asep_stutter_restate _ _ Hst)|split; [exact Hr|]].
+  split; [exact (asep_move_advance i (asep_restate s d) og ol c' Hm)|split; [exact ET|reflexivity]].
 Qed.
 
 Lemma asep_visible_forward_owner (s : AsepState) t' w' :
@@ -381,36 +392,23 @@ Lemma asep_visible_forward_owner (s : AsepState) t' w' :
     as_local s' (other i) = as_local s (other i).
 Proof.
   intros Hok HT Hw'.
-  destruct Hok as (He & Hw & Hl).
-  destruct (owned_ktrans_forward _ _ _ _ (proj1 He) Hw HT Hw')
-    as (d & a & d' & l & Hp & Hs & Hlabel & Et & Ew).
-  destruct (asep_silent_lift s d Hp) as (mid & Hmid & Ed).
-  destruct (asep_silent_worlds _ _ Hmid) as (Eg & El).
-  pose proof (proj1 (asep_closed_silent _ _ _ asep_closed_true
-    (conj He (conj Hw Hl)) I Hmid)) as Hokm.
-  assert (Hsm : owned_step (as_cfg mid) a d') by (rewrite Ed; exact Hs).
-  destruct (owned_owner_ktrans _ a d' (owner a) (as_local mid (owner a))
-    (proj1 Hokm) Hsm eq_refl ltac:(congruence) (proj2 (proj2 Hokm) _))
-    as (u & Hu & Eu).
-  assert (Em : owned_interp (project (owner a) (as_cfg mid)) ~
-    owned_interp (project (owner a) (as_cfg s))).
-  { rewrite Ed; symmetry; eapply owned_silent_local; eauto. }
-  rewrite El in Hu.
-  destruct (ktrans_semiproper _ _ _ _ _ Em Hu) as (v & Hv & Euv).
-  exists (asep_advance mid a d'), v, (owner a).
-  split.
-  - exists mid, a; split; [exact Hmid|]; split.
-    + split; [exact Hsm|reflexivity].
-    + change (erase_action_label a (joined_heap d') <> None); rewrite Hlabel; discriminate.
-  - split; [exact Et|]; split; [cbn [asep_advance as_global as_local as_cfg]; rewrite Eg; exact Ew|].
-    split.
-    + cbn [asep_advance as_global as_local as_cfg]; rewrite (proj2 (side_eqb_spec _ _) eq_refl), El; exact Hv.
-    + split; [etransitivity; [symmetry; exact Euv|exact Eu]|]; split.
-      * cbn [asep_advance as_global as_local as_cfg]; transitivity (owned_interp (project (other (owner a)) (as_cfg mid))).
-        -- apply owned_interp_equ; eapply owned_step_foreign;
-             [exact Hsm|destruct (owner a); discriminate].
-        -- rewrite Ed; symmetry; eapply owned_silent_local; eauto.
-      * cbn [asep_advance as_global as_local as_cfg]; destruct (owner a); cbn [other side_eqb]; apply El.
+  destruct (asep_visible_forward_ready s t' w' Hok HT Hw')
+    as (d & s' & i & Hst & _ & Hm & Et & Ew).
+  pose proof (asep_state_ok_stutter _ _ Hok Hst) as Hokd.
+  destruct (asep_move_local _ _ i Hokd Hm) as (u & Hu & Eu).
+  destruct (asep_move_foreign _ _ i Hm) as [Ef Ewo].
+  destruct Hst as (Hcs & Eg & El).
+  destruct (ktrans_semiproper _ _ _ _ _ (symmetry (proj2 (proj2 (proj2 Hcs)) i)) Hu)
+    as (v & Hv & Euv).
+  exists s', v, i; split.
+  - destruct Hm as (og & ol & Hmo & Eg' & Ei & Eo).
+    exists i, og, ol; split; [exact (owned_move_stutter_l _ _ _ _ _ _ Hcs Hmo)|].
+    rewrite Eg', Ei, Eo, Eg, !El; repeat split.
+  - split; [exact Et|split; [exact Ew|]].
+    split; [rewrite <- El; exact Hv|].
+    split; [etransitivity; [symmetry; exact Euv|exact Eu]|].
+    split; [etransitivity; [symmetry; exact Ef|symmetry; apply (proj2 (proj2 (proj2 Hcs)))]|].
+    rewrite Ewo; apply El.
 Qed.
 
 Lemma asep_local_lift (s : AsepState) i u v :
@@ -424,61 +422,39 @@ Lemma asep_local_lift (s : AsepState) i u v :
       owned_interp (project (other i) (as_cfg s)) /\
     as_local s' (other i) = as_local s (other i).
 Proof.
-  intros Hok Hready HT Hlive; destruct Hok as (He & Hw & Hl).
-  destruct (owned_ktrans_forward _ _ _ _ (owned_active_local _ i He) (Hl i) HT Hlive)
-    as (d & a & d' & l & Hp & Hs & Hlabel & Eu & Ev).
-  destruct (owned_local_silent_lift_cfg i _ _ Hp (as_cfg s) (reflexivity _) Hready)
-    as (c & Hc & Hreadyc & Ec & Eforeign).
-  destruct (owned_step_equ d (project i c) a d' (symmetry Ec) Hs) as (q & Hq & Eq).
-  destruct (owned_step_lift i c a q Hreadyc Hq) as (b & c' & Hb & Ho & Ha & Ep).
-  assert (Epost : owned_equ (project i c') d').
-  { etransitivity; [exact Ep|symmetry; exact Eq]. }
-  assert (Hvisible : erase_action_label b (joined_heap c') <> None).
-  { intro Hnone; apply (proj2 (owned_project_label_none i c b (joined_heap c')
-      (joined_heap d'))) in Hnone; rewrite Ha in Hnone; congruence. }
-  destruct (erase_action_label b (joined_heap c')) as [lg|] eqn:Hlg; [|contradiction].
-  destruct (owned_interp_visible _ c b c' lg (proj1 He) Hc Hb Hlg)
-    as (t' & Ht' & Et').
-  destruct (asep_silent_lift s c Hc) as (mid & Hmid & Ecm).
-  destruct (asep_silent_worlds _ _ Hmid) as (Eg & El).
-  assert (Hbm : owned_step (as_cfg mid) b c') by (rewrite Ecm; exact Hb).
-  exists (asep_advance mid b c'), t',
-    (as_global (asep_advance mid b c')).
-  split.
-  - exists mid, b; split; [exact Hmid|]; split.
-    + split; [exact Hbm|reflexivity].
-    + change (erase_action_label b (joined_heap c') <> None); rewrite Hlg; discriminate.
-  - split; [cbn; eapply owned_side_ready_step; eauto|]; split.
-    + cbn [asep_advance as_global as_local as_cfg]; rewrite Eg; eapply owned_label_ktrans;
-        [exact Hlg|exact Ht'|exact Hw].
-    + split; [exact Et'|]; split.
-      * cbn [asep_advance as_global as_local as_cfg]; etransitivity;
-          [exact Eu|apply owned_interp_equ; symmetry; exact Epost].
-      * split; [reflexivity|]; split.
-        -- cbn [asep_advance as_global as_local as_cfg]; rewrite Ho, (proj2 (side_eqb_spec i i) eq_refl), Ecm, Ha, El.
-           rewrite (joined_heap_equ _ _ Epost); exact Ev.
-        -- split.
-           ++ cbn [asep_advance as_global as_local as_cfg]; apply owned_interp_equ; etransitivity; [|exact Eforeign].
-              eapply owned_step_foreign; [exact Hb|rewrite Ho; destruct i; discriminate].
-           ++ cbn [asep_advance as_global as_local as_cfg]; rewrite Ho; destruct i; cbn [other side_eqb]; apply El.
+  intros Hok Hready HT Hlive; pose proof Hok as (He & Hw & Hl).
+  destruct (ktrans_step_label _ _ _ _ HT Hlive) as (o & Ho & ->).
+  destruct (owned_local_lift i _ _ _ He Hready Ho)
+    as [(og & ol & c' & Hm & Hlab & EU)|(d & _ & _ & _ & _ & Hlab & _)];
+    [|exfalso; exact (step_label_not_val _ _ Hlab)].
+  apply step_label_inj in Hlab; subst o.
+  pose proof Hm as (_ & _ & Hr' & (T & HT' & ET) & _ & Ho').
+  exists (asep_advance s i og ol c'), T, (after_logs (step_logs og) (as_global s)).
+  split; [exists i; exact (asep_move_advance _ _ _ _ _ Hm)|].
+  split; [exact Hr'|split; [exact (step_label_ktrans _ _ _ _ HT' Hw)|]].
+  split; [exact ET|split; [exact EU|split; [reflexivity|]]].
+  split; [symmetry; apply asep_advance_self|].
+  split; [exact Ho'|apply asep_advance_other].
 Qed.
 
 Lemma asep_terminal_forward (s : AsepState) t' w' :
   asep_state_ok s ->
   ktrans (owned_interp (as_cfg s)) (as_global s) t' w' -> ~ not_done w' ->
-  exists s', clos_refl_trans _ asep_silent s s' /\
+  exists s', asep_stutter s s' /\
     as_global s' = as_global s /\ (forall i, as_local s' i = as_local s i) /\
     tp_size (oc_pool (as_cfg s')) = 0 /\ t' ~ (Stuck : AsepTree) /\
     done_with (fun r predecessor => r = (joined_state (as_cfg s'), tt) /\
       predecessor = as_global s) w'.
 Proof.
   intros Hok HT Hnd.
-  destruct (owned_ktrans_terminal _ _ _ _ (proj1 (proj1 Hok)) HT Hnd)
-    as (d & Hp & Hempty & Et & Hd).
-  destruct (asep_silent_lift s d Hp) as (s' & Hsil & Ed).
-  destruct (asep_silent_worlds _ _ Hsil) as (Eg & El).
-  exists s'; split; [exact Hsil|]; split; [exact Eg|]; split; [exact El|].
-  rewrite Ed; repeat split; assumption.
+  destruct (ktrans_dead _ _ _ _ HT Hnd) as (x & Hx & Hd).
+  destruct (owned_trans_forward _ _ _ (proj1 Hok) Hx)
+    as [(d & i & og & ol & c' & _ & _ & _ & Hl & _)|(d & Hst & Hz & Hl & ET)];
+    [exfalso; exact (step_label_not_val _ _ (eq_sym Hl))|].
+  apply val_eq_inv in Hl; subst x.
+  exists (asep_restate s d); split; [exact (asep_stutter_restate _ _ Hst)|].
+  split; [reflexivity|split; [intro; reflexivity|]].
+  split; [exact Hz|split; [exact ET|exact Hd]].
 Qed.
 
 Lemma asep_auc_live P R : asep_pred_ok P -> asep_pred_ok R ->
@@ -513,39 +489,36 @@ Proof.
     (HQ := proj2 HR) t u E w w eq_refl).
 Qed.
 
-Lemma asep_can_step_frontier c w :
-  erasable c -> can_step (owned_interp c) w ->
-  (exists u v, ktrans (owned_interp c) w u v /\ not_done v) \/
-  exists d, clos_refl_trans _ silent_next c d /\ tp_size (oc_pool d) = 0.
+(** A step is either live or returns a value. *)
+Lemma asep_can_step_frontier (t : AsepTree) w :
+  can_step t w ->
+  (exists u v, ktrans t w u v /\ not_done v) \/
+  exists (r : SSig * unit) u, trans (val r) t u.
 Proof.
-  intros He (u & v & HT); inversion HT; subst.
-  - left; exists u, v; auto.
-  - left; exists u, (Obs e v0); split; [exact HT|constructor].
-  - right; destruct (owned_interp_val_forward c x u He H) as (d & Hp & H0 & _ & _).
-    exists d; auto.
-  - right; destruct (owned_interp_val_forward c x u He H) as (d & Hp & H0 & _ & _).
-    exists d; auto.
+  intros (u & v & HT).
+  assert (Hv : not_done v \/ ~ not_done v).
+  { destruct v; [left; constructor|left; constructor|right; intro H; inversion H|
+      right; intro H; inversion H]. }
+  destruct Hv as [Hv|Hv]; [left; exists u, v; auto|right].
+  destruct (ktrans_dead _ _ _ _ HT Hv) as (r & Hr & _); exists r, u; exact Hr.
 Qed.
 
-Lemma asep_local_terminal_lift (s : AsepState) i d :
-  owned_side_ready i (as_cfg s) ->
-  clos_refl_trans _ silent_next (project i (as_cfg s)) d -> tp_size (oc_pool d) = 0 ->
-  exists s', clos_refl_trans _ asep_silent s s' /\
+Lemma asep_local_terminal_lift (s : AsepState) i (r : SSig * unit) (U : AsepTree) :
+  asep_state_ok s -> owned_side_ready i (as_cfg s) ->
+  trans (val r) (owned_interp (project i (as_cfg s))) U ->
+  exists s', asep_stutter s s' /\
     as_global s' = as_global s /\ (forall j, as_local s' j = as_local s j) /\
     tp_size (oc_pool (project i (as_cfg s'))) = 0 /\
     tp_focus (oc_pool (as_cfg s')) = None /\
     owned_equ (project (other i) (as_cfg s')) (project (other i) (as_cfg s)).
 Proof.
-  intros Hr Hp H0.
-  destruct (owned_local_silent_lift_cfg i _ _ Hp (as_cfg s) (reflexivity _) Hr)
-    as (c & Hc & Hready & Ec & Eforeign).
-  assert (Hempty : tp_size (oc_pool (project i c)) = 0).
-  { rewrite (tp_equ_size _ _ (proj1 Ec)); exact H0. }
-  destruct (asep_silent_lift s c Hc) as (s' & Hsil & Ecm).
-  destruct (asep_silent_worlds _ _ Hsil) as (Eg & El).
-  exists s'; split; [exact Hsil|]; split; [exact Eg|]; split; [exact El|].
-  rewrite Ecm; split; [exact Hempty|]; split;
-    [eapply owned_side_ready_empty; eauto|exact Eforeign].
+  intros Hok Hr HT.
+  destruct (owned_local_lift i _ _ _ (proj1 Hok) Hr HT)
+    as [(og & ol & c' & _ & Hl & _)|(d & Hst & Hz & Hf & Ef & _)];
+    [exfalso; exact (step_label_not_val _ _ (eq_sym Hl))|].
+  exists (asep_restate s d); split; [exact (asep_stutter_restate _ _ Hst)|].
+  split; [reflexivity|split; [intro; reflexivity|]].
+  split; [exact Hz|split; [exact Hf|exact Ef]].
 Qed.
 
 Lemma asep_empty_can_step c w :
@@ -562,29 +535,26 @@ Lemma asep_progress_ready (s : AsepState) i :
   can_step (owned_interp (project (other i) (as_cfg s))) (as_local s (other i)) ->
   can_step (owned_interp (as_cfg s)) (as_global s).
 Proof.
-  intros Hok Hr Hi Ho; pose proof (proj1 Hok) as He.
-  destruct (asep_can_step_frontier _ _ (owned_active_local _ i He) Hi)
-    as [(u & v & HT & Hlive)|(d & Hp & H0)].
+  intros Hok Hr Hi Ho.
+  destruct (asep_can_step_frontier _ _ Hi) as [(u & v & HT & Hlive)|(r & U & HT)].
   - destruct (asep_local_lift s i u v Hok Hr HT Hlive)
       as (s' & t' & w' & _ & _ & Ht & _); exists t', w'; exact Ht.
-  - destruct (asep_local_terminal_lift s i d Hr Hp H0)
+  - destruct (asep_local_terminal_lift s i r U Hok Hr HT)
       as (mid & Hsil & Eg & El & Hempty & Hfocus & Eforeign).
-    pose proof (asep_silent_cfg _ _ Hsil) as Hcfg.
-    rewrite (owned_interp_silent _ _ (proj1 He) Hcfg), <- Eg.
+    rewrite (asep_stutter_global _ _ Hsil), <- Eg.
     pose proof (proj1 (asep_closed_silent _ _ _ asep_closed_true Hok I Hsil)) as Hokm.
-    pose proof (proj1 Hokm) as Hem.
     assert (Hother : can_step (owned_interp (project (other i) (as_cfg mid)))
       (as_local mid (other i))).
     { rewrite (owned_interp_equ _ _ Eforeign), El; exact Ho. }
-    destruct (asep_can_step_frontier _ _ (owned_active_local _ (other i) Hem) Hother)
-      as [(u & v & HT & Hlive)|(d' & Hp' & H0')].
-    + destruct (asep_local_lift mid (other i) u v Hokm (or_introl Hfocus) HT Hlive)
+    destruct (asep_can_step_frontier _ _ Hother)
+      as [(u & v & HT' & Hlive)|(r' & U' & HT')].
+    + destruct (asep_local_lift mid (other i) u v Hokm (or_introl Hfocus) HT' Hlive)
         as (s' & t' & w' & _ & _ & Ht & _); exists t', w'; exact Ht.
-    + destruct (asep_local_terminal_lift mid (other i) d' (or_introl Hfocus) Hp' H0')
+    + destruct (asep_local_terminal_lift mid (other i) r' U' Hokm (or_introl Hfocus) HT')
         as (s' & Hsil' & Eg' & El' & Hempty' & Hfocus' & Eforeign').
-      rewrite (owned_interp_silent _ _ (proj1 Hem) (asep_silent_cfg _ _ Hsil')), <- Eg'.
+      rewrite (asep_stutter_global _ _ Hsil'), <- Eg'.
       pose proof (proj1 (asep_closed_silent _ _ _ asep_closed_true Hokm I Hsil')) as Hok'.
-      apply asep_empty_can_step; [exact (proj1 (proj1 Hok'))|exact (proj1 (proj2 Hok'))|].
+      apply asep_empty_can_step; [exact (proj1 Hok')|exact (proj1 (proj2 Hok'))|].
       assert (Hi' : tp_size (oc_pool (project i (as_cfg s'))) = 0).
       { assert (Hii : other (other i) = i) by (destruct i; reflexivity).
         rewrite Hii in Eforeign'; rewrite (tp_equ_size _ _ (proj1 Eforeign')); exact Hempty. }
@@ -619,13 +589,11 @@ Proof.
   { intro Hdead.
     destruct (asep_terminal_forward s u v Hok HT Hdead)
       as (s' & Hsil & Eg & El & Hempty & _).
-    pose proof (proj1 Hok) as He.
     pose proof (proj1 (asep_closed_silent _ _ _ asep_closed_true Hok I Hsil)) as Hok'.
-    pose proof (asep_silent_cfg _ _ Hsil) as Hcfg.
     assert (E : owned_interp (project i (as_cfg s)) ~
       (Ret (joined_state (project i (as_cfg s')),tt) : AsepTree)).
-    { etransitivity; [eapply owned_silent_local; eauto|apply owned_interp_terminal;
-        [eapply owned_active_local; exact (proj1 Hok')|apply project_size_terminal, Hempty]]. }
+    { etransitivity; [exact (asep_stutter_local _ _ i Hsil)|apply owned_interp_terminal;
+        [eapply erasable_project; exact (proj1 Hok')|apply project_size_terminal, Hempty]]. }
     destruct HC as (_ & _ & Hnext).
     assert (Hret : exists t' w', ktrans
       (Ret (joined_state (project i (as_cfg s')),tt) : AsepTree) (as_local s i) t' w' /\
@@ -830,7 +798,7 @@ Lemma asep_ret_elim (I : AsepState -> Prop) (RC RP : AsepRet) st w :
     RP (local_state Parent (as_cfg s),tt) (as_local s Parent).
 Proof.
   intros (s & Hok & HI & Ht & Hresult & Hw & Hsep).
-  pose proof (proj1 (proj1 (proj1 Hok))) as Hwf.
+  pose proof (proj1 (proj1 Hok)) as Hwf.
   pose proof Hwf as (_ & _ & _ & _ & _ & _ & _ & Hd).
   unfold state_obligation, joined_heap in Hsep.
   apply (proj1 (asep_pinned _ _ _ _ Hd)) in Hsep as [HC HP].
@@ -851,24 +819,26 @@ Proof.
 Qed.
 
 Lemma asep_at_auc_ret_step (I : AsepState -> Prop) (P Q : AsepPred)
-    (RC RP : AsepRet) (s : AsepState) (a : OwnedAction) (s' : AsepState) :
+    (RC RP : AsepRet) (s s' : AsepState) :
   asep_closed I -> asep_pred_ok P -> asep_pred_ok Q ->
   asep_at I (auc P (entails (SSig * unit) true (CRet RC)))
     (auc Q (entails (SSig * unit) true (CRet RP))) s ->
-  asep_step s a s' ->
+  asep_stutter s s' \/ asep_frontier s s' ->
   asep_at I (auc P (entails (SSig * unit) true (CRet RC)))
     (auc Q (entails (SSig * unit) true (CRet RP))) s'.
 Proof.
   intros Hclosed HP HQ H Hstep.
   apply asep_at_inv in H as (Hok & Hwf & HI & HC & HPar).
-  pose proof (asep_state_ok_step _ _ _ Hok Hstep) as Hok'.
+  assert (Hok' : asep_state_ok s').
+  { destruct Hstep as [Hs|Hs];
+      [exact (asep_state_ok_stutter _ _ Hok Hs)|exact (asep_state_ok_frontier _ _ Hok Hs)]. }
   assert (Hlocal : forall i A R, asep_pred_ok A ->
     auc A (entails (SSig * unit) true (CRet R))
       (owned_interp (project i (as_cfg s))) (as_local s i) ->
     auc A (entails (SSig * unit) true (CRet R))
       (owned_interp (project i (as_cfg s'))) (as_local s' i)).
   { intros i A R HA HU.
-    destruct (asep_local_step_inv s a s' i Hok Hstep) as [(Et & Ew)|(u & HT & Eu)].
+    destruct (asep_local_step_inv s s' i Hok Hstep) as [(Et & Ew)|(u & HT & Eu)].
     - rewrite Ew; eapply asep_pred_transport;
         [apply asep_pred_ok_auc; [exact HA|apply asep_pred_ok_entails]|exact Et|exact HU].
     - destruct HU as [t w HR|t w (_ & _ & Hnext)].
@@ -877,7 +847,7 @@ Proof.
           [apply asep_pred_ok_auc; [exact HA|apply asep_pred_ok_entails]|exact Eu|apply Hnext, HT]. }
   apply asep_at_intro.
   - exact Hok'.
-  - exact (Hclosed s a s' Hok HI Hstep).
+  - exact (Hclosed s s' Hok HI Hstep).
   - exact (Hlocal Child P RC HP HC).
   - exact (Hlocal Parent Q RP HQ HPar).
 Qed.
@@ -899,12 +869,12 @@ Proof.
       HP (asep_pred_ok_entails (b := true) (CRet R)) u v (Hnext u v HT)).
 Qed.
 
-Lemma asep_ret_local_frontier c R w :
-  erasable c -> entails (SSig * unit) true (CRet R) (owned_interp c) w ->
-  exists d, clos_refl_trans _ silent_next c d /\ tp_size (oc_pool d) = 0.
+Lemma asep_ret_local_frontier R (t : AsepTree) w :
+  entails (SSig * unit) true (CRet R) t w ->
+  exists (r : SSig * unit) u, trans (val r) t u.
 Proof.
-  intros He HR; pose proof HR as (x & _ & _ & Hcan & _).
-  destruct (asep_can_step_frontier c w He Hcan)
+  intros HR; pose proof HR as (x & _ & _ & Hcan & _).
+  destruct (asep_can_step_frontier t w Hcan)
     as [(u & v & HT & Hv)|Hdone]; [|exact Hdone].
   exfalso; eapply asep_ret_no_live; eauto.
 Qed.
@@ -935,8 +905,11 @@ Lemma asep_ret_unfocused_empty c R w :
   entails (SSig * unit) true (CRet R) (owned_interp c) w ->
   tp_size (oc_pool c) = 0.
 Proof.
-  intros He Hf HR; destruct (asep_ret_local_frontier c R w He HR) as (d & Hp & H0).
-  rewrite (owned_silent_unfocused c d Hp Hf); exact H0.
+  intros _ Hf HR.
+  pose proof (proj1 (asep_pred_ok_entails (b := true) (CRet R)) _ _ HR) as Hw.
+  destruct (Nat.eq_dec (tp_size (oc_pool c)) 0) as [Hn|Hn]; [exact Hn|exfalso].
+  destruct (owned_unfocused_live c w Hf ltac:(lia) Hw) as (u & Hu).
+  exact (asep_ret_no_live R _ w u w HR Hu Hw).
 Qed.
 
 Lemma asep_ret_frontier (s : AsepState) (RC RP : AsepRet) :
@@ -945,7 +918,7 @@ Lemma asep_ret_frontier (s : AsepState) (RC RP : AsepRet) :
      (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
    entails (SSig * unit) true (CRet RP)
      (owned_interp (project Parent (as_cfg s))) (as_local s Parent)) ->
-  exists s', clos_refl_trans _ asep_silent s s' /\
+  exists s', asep_stutter s s' /\
     as_global s' = as_global s /\ (forall i, as_local s' i = as_local s i) /\
     tp_size (oc_pool (as_cfg s')) = 0 /\
     owned_interp (as_cfg s) ~ (Ret (joined_state (as_cfg s'),tt) : AsepTree) /\
@@ -957,8 +930,7 @@ Proof.
   assert (Hlocal : forall i, entails (SSig * unit) true (CRet (R i))
     (owned_interp (project i (as_cfg s))) (as_local s i)).
   { intros []; exact (proj1 Hpair) || exact (proj2 Hpair). }
-  assert (Hend : exists s', clos_refl_trans _ asep_silent s s' /\
-    tp_size (oc_pool (as_cfg s')) = 0).
+  assert (Hend : exists s', asep_stutter s s' /\ tp_size (oc_pool (as_cfg s')) = 0).
   { destruct (tp_focus (oc_pool (as_cfg s))) as [j|] eqn:Hfocus.
     - set (i := Vector.nth (tp_tags (oc_pool (as_cfg s))) j).
       assert (Hi : Vector.nth (tp_tags (oc_pool (as_cfg s))) j = i) by reflexivity.
@@ -968,10 +940,9 @@ Proof.
         rewrite Hi; destruct i; discriminate. }
       assert (Ho : tp_size (oc_pool (project (other i) (as_cfg s))) = 0).
       { eapply asep_ret_unfocused_empty;
-          [eapply owned_active_local; exact He|exact Hfo|apply Hlocal]. }
-      destruct (asep_ret_local_frontier _ (R i) _ (owned_active_local _ i He) (Hlocal i))
-        as (d & Hp & H0).
-      destruct (asep_local_terminal_lift s i d Hr Hp H0)
+          [eapply erasable_project; exact He|exact Hfo|apply Hlocal]. }
+      destruct (asep_ret_local_frontier (R i) _ _ (Hlocal i)) as (r & U & HT).
+      destruct (asep_local_terminal_lift s i r U Hok Hr HT)
         as (s' & Hsil & Eg & El & Hempty & Hf & Eother).
       exists s'; split; [exact Hsil|].
       assert (Ho' : tp_size (oc_pool (project (other i) (as_cfg s'))) = 0).
@@ -980,24 +951,23 @@ Proof.
       destruct i; cbn [other] in Ho'; rewrite Hempty, Ho' in Hpart; symmetry; exact Hpart.
     - assert (Hempty : forall i, tp_size (oc_pool (project i (as_cfg s))) = 0).
       { intro i; eapply asep_ret_unfocused_empty;
-          [eapply owned_active_local; exact He|apply project_focus_none, Hfocus|apply Hlocal]. }
-      exists s; split; [apply rt_refl|].
+          [eapply erasable_project; exact He|apply project_focus_none, Hfocus|apply Hlocal]. }
+      exists s; split; [exact (asep_stutter_refl s He)|].
       pose proof (project_size_partition (as_cfg s)) as Hpart.
       rewrite (Hempty Child), (Hempty Parent) in Hpart; symmetry; exact Hpart. }
   destruct Hend as (s' & Hsil & Hempty).
-  pose proof (asep_silent_cfg _ _ Hsil) as Hcfg.
-  destruct (asep_silent_worlds _ _ Hsil) as (Eg & El).
+  pose proof Hsil as (_ & Eg & El).
   pose proof (proj1 (asep_closed_silent _ _ _ asep_closed_true Hok I Hsil)) as Hok'.
   pose proof (proj1 Hok') as He'.
   exists s'; split; [exact Hsil|]; split; [exact Eg|]; split; [exact El|].
   split; [exact Hempty|]; split.
-  - etransitivity; [apply owned_interp_silent; [exact (proj1 He)|exact Hcfg]|].
-    apply owned_interp_terminal; [exact (proj1 He')|exact Hempty].
+  - etransitivity; [exact (asep_stutter_global _ _ Hsil)|].
+    apply owned_interp_terminal; [exact He'|exact Hempty].
   - assert (Hpost : forall i, R i (local_state i (as_cfg s'),tt) (as_local s' i)).
     { intro i; rewrite <- owned_joined_state_project; eapply asep_ret_empty.
-      - eapply owned_active_local; exact He'.
+      - eapply erasable_project; exact He'.
       - apply project_size_terminal, Hempty.
-      - rewrite <- (owned_silent_local _ _ i He Hcfg), El; apply Hlocal. }
+      - rewrite <- (asep_stutter_local _ _ i Hsil), El; apply Hlocal. }
     split; [exact (Hpost Child)|exact (Hpost Parent)].
 Qed.
 
@@ -1016,7 +986,7 @@ Proof.
   exists s'; split; [exact Hok'|]; split; [exact HI'|]; split; [exact H0|]; split.
   - unfold owned_result_rel; repeat split; reflexivity.
   - split; [symmetry; exact Eg|].
-    pose proof (proj1 (proj1 (proj1 Hok'))) as (_ & _ & _ & _ & _ & _ & _ & Hd).
+    pose proof (proj1 (proj1 Hok')) as (_ & _ & _ & _ & _ & _ & _ & Hd).
     unfold state_obligation, joined_heap; apply (proj2 (asep_pinned _ _ _ _ Hd)).
     rewrite !owned_joined_state_project; split; assumption.
 Qed.
@@ -1114,7 +1084,7 @@ Proof.
           apply MatchA; eapply asep_ret_compose; [exact Hclosed|].
           apply asep_sat_intro; apply asep_at_intro; [exact Hok|exact HI| |]; eapply asep_pred_transport; eauto.
         + intros tp wp HPstep IHp s Hok HI EC EW EP EWp; subst wc wp.
-          pose proof (proj1 (proj1 (proj1 Hok))) as Hwf.
+          pose proof (proj1 (proj1 Hok)) as Hwf.
           assert (HCz : entails (SSig * unit) true (CRet RC)
             (owned_interp (project Child (as_cfg s))) (as_local s Child)).
           { eapply asep_pred_transport; eauto. }
@@ -1164,7 +1134,7 @@ Proof.
             (owned_interp (as_cfg s)) (as_global s)).
       { refine (auc_ind (fun tp wp => _) _ _).
         + intros tp wp HPret s Hok HI EC EW EP EWp; subst wc wp.
-          pose proof (proj1 (proj1 (proj1 Hok))) as Hwf.
+          pose proof (proj1 (proj1 Hok)) as Hwf.
           pose proof (asep_pred_transport _ (asep_pred_ok_anc P _ HP HAC)
             _ _ _ EC HCstep) as HCz.
           assert (HPz : entails (SSig * unit) true (CRet RP)
@@ -1200,7 +1170,7 @@ Proof.
                ++ exfalso; eapply asep_ret_no_live; [exact HPz|exact Hmove|].
                   exact (proj2 (proj2 Hok') Parent).
         + intros tp wp HPstep IHp s Hok HI EC EW EP EWp; subst wc wp.
-          pose proof (proj1 (proj1 (proj1 Hok))) as Hwf.
+          pose proof (proj1 (proj1 Hok)) as Hwf.
           pose proof (asep_pred_transport _ (asep_pred_ok_anc P _ HP HAC)
             _ _ _ EC HCstep) as HCz.
           pose proof (asep_pred_transport _ (asep_pred_ok_anc Q _ HQ HAP)
@@ -1286,23 +1256,24 @@ Lemma asep_ret_release (s : AsepState) i R :
   asep_state_ok s ->
   entails (SSig * unit) true (CRet R)
     (owned_interp (project i (as_cfg s))) (as_local s i) ->
-  exists s', clos_refl_trans _ asep_silent s s' /\
+  exists s', asep_stutter s s' /\
     as_global s' = as_global s /\ (forall j, as_local s' j = as_local s j) /\
     owned_side_ready (other i) (as_cfg s').
 Proof.
   intros Hok HR; pose proof (proj1 Hok) as He.
   destruct (tp_focus (oc_pool (as_cfg s))) as [j|] eqn:Hf.
   - destruct (side_eq_dec (Vector.nth (tp_tags (oc_pool (as_cfg s))) j) i) as [Hi|Hi].
-    + destruct (asep_ret_local_frontier _ R _ (owned_active_local _ i He) HR)
-        as (d & Hd & H0).
-      destruct (asep_local_terminal_lift s i d (or_intror (ex_intro _ j (conj Hf Hi))) Hd H0)
+    + destruct (asep_ret_local_frontier R _ _ HR) as (r & U & HT).
+      destruct (asep_local_terminal_lift s i r U Hok (or_intror (ex_intro _ j (conj Hf Hi))) HT)
         as (s' & Hsil & Eg & El & _ & Hnone & _).
       exists s'; split; [exact Hsil|]; split; [exact Eg|]; split; [exact El|].
       left; exact Hnone.
-    + exists s; split; [apply rt_refl|]; split; [reflexivity|]; split; [intro k; reflexivity|].
+    + exists s; split; [exact (asep_stutter_refl s He)|]; split; [reflexivity|];
+        split; [intro k; reflexivity|].
       right; exists j; split; [exact Hf|].
       destruct i, (Vector.nth (tp_tags (oc_pool (as_cfg s))) j); cbn [other] in *; congruence.
-  - exists s; split; [apply rt_refl|]; split; [reflexivity|]; split; [intro k; reflexivity|].
+  - exists s; split; [exact (asep_stutter_refl s He)|]; split; [reflexivity|];
+      split; [intro k; reflexivity|].
     left; exact Hf.
 Qed.
 
@@ -1354,15 +1325,15 @@ Proof.
     destruct (asep_ret_release v Child RC Hok HC)
       as (mid & Hsil & Eglobal & Elocal & Hready).
     destruct (asep_closed_silent I v mid Hclosed Hok HI Hsil) as [Hokm HIm].
-    pose proof (owned_interp_silent _ _ (proj1 He) (asep_silent_cfg _ _ Hsil)) as Eg.
+    pose proof (asep_stutter_global _ _ Hsil) as Eg.
     assert (HCk : entails (SSig * unit) true (CRet RC)
       (owned_interp (project Child (as_cfg mid))) (as_local mid Child)).
     { rewrite (Elocal Child); eapply asep_pred_transport;
-        [exact HRC|exact (owned_silent_local (as_cfg v) (as_cfg mid) Child He (asep_silent_cfg _ _ Hsil))|exact HC]. }
+        [exact HRC|exact (asep_stutter_local _ _ Child Hsil)|exact HC]. }
     assert (HPk : asep_euc_rank Q (entails (SSig * unit) true (CRet RP)) (S s)
       (owned_interp (project Parent (as_cfg mid))) (as_local mid Parent)).
     { rewrite (Elocal Parent); eapply asep_pred_transport;
-        [apply asep_euc_rank_ok; assumption|exact (owned_silent_local (as_cfg v) (as_cfg mid) Parent He (asep_silent_cfg _ _ Hsil))|exact HPz]. }
+        [apply asep_euc_rank_ok; assumption|exact (asep_stutter_local _ _ Parent Hsil)|exact HPz]. }
     rewrite <- Eglobal.
     apply (proj2 (asep_until_eu_proper I P Q RC RP _ _ Eg _ _ eq_refl)).
     eapply (asep_until_eu_lift I P Q RC RP mid Parent Q
@@ -1382,15 +1353,15 @@ Proof.
     destruct (asep_ret_release v Parent RP Hok HPz)
       as (mid & Hsil & Eglobal & Elocal & Hready).
     destruct (asep_closed_silent I v mid Hclosed Hok HI Hsil) as [Hokm HIm].
-    pose proof (owned_interp_silent _ _ (proj1 He) (asep_silent_cfg _ _ Hsil)) as Eg.
+    pose proof (asep_stutter_global _ _ Hsil) as Eg.
     assert (HCk : asep_euc_rank P (entails (SSig * unit) true (CRet RC)) (S r)
       (owned_interp (project Child (as_cfg mid))) (as_local mid Child)).
     { rewrite (Elocal Child); eapply asep_pred_transport;
-        [apply asep_euc_rank_ok; assumption|exact (owned_silent_local (as_cfg v) (as_cfg mid) Child He (asep_silent_cfg _ _ Hsil))|exact HC]. }
+        [apply asep_euc_rank_ok; assumption|exact (asep_stutter_local _ _ Child Hsil)|exact HC]. }
     assert (HPk : entails (SSig * unit) true (CRet RP)
       (owned_interp (project Parent (as_cfg mid))) (as_local mid Parent)).
     { rewrite (Elocal Parent); eapply asep_pred_transport;
-        [exact HRP|exact (owned_silent_local (as_cfg v) (as_cfg mid) Parent He (asep_silent_cfg _ _ Hsil))|exact HPz]. }
+        [exact HRP|exact (asep_stutter_local _ _ Parent Hsil)|exact HPz]. }
     rewrite <- Eglobal.
     apply (proj2 (asep_until_eu_proper I P Q RC RP _ _ Eg _ _ eq_refl)).
     eapply (asep_until_eu_lift I P Q RC RP mid Child P
@@ -1488,14 +1459,428 @@ Proof.
   intros u v HG; apply ticl_now; split; [constructor|eapply asep_until_guard_live; exact HG].
 Qed.
 
+(** * Projecting global judgments onto one lineage
+
+    A global judgment about the shared runner gives a judgment about one
+    lineage's runner when each global predicate entails its local counterpart
+    on reachable states.  Foreign moves leave the lineage's runner and world
+    unchanged; own moves are its raw transitions. *)
+
+Definition asep_entails (I : AsepState -> Prop) (i : side) (G P : AsepPred) : Prop :=
+  forall s, asep_state_ok s -> I s ->
+    G (owned_interp (as_cfg s)) (as_global s) ->
+    P (owned_interp (project i (as_cfg s))) (as_local s i).
+
+(** Liveness of the shared runner gives liveness of every lineage's runner. *)
+Lemma asep_entails_live (I : AsepState -> Prop) (i : side) :
+  asep_entails I i (entails (SSig * unit) false (CNow (fun _ => True)))
+    (entails (SSig * unit) false (CNow (fun _ => True))).
+Proof. intros s Hok _ _; apply ticl_now; split; [constructor|exact (proj2 (proj2 Hok) i)]. Qed.
+
+(** Lineage [i] is ready and has a live raw transition. *)
+Definition asep_enabled (i : side) (s : AsepState) : Prop :=
+  owned_side_ready i (as_cfg s) /\
+  exists u v, ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u v /\ not_done v.
+
+(** Whenever the shared runner is live, lineage [i] becomes enabled after a
+    stutter, or the other lineage moves and decreases [rank]. *)
+Definition asep_release (i : side) (I : AsepState -> Prop) (rank : AsepState -> nat) : Prop :=
+  forall s, asep_state_ok s -> I s ->
+    (exists u v, ktrans (owned_interp (as_cfg s)) (as_global s) u v /\ not_done v) ->
+    (exists s', asep_stutter s s' /\ asep_enabled i s') \/
+    (exists s', asep_move (other i) s s' /\ rank s' < rank s).
+
+Local Lemma side_other_cases i j : j <> i -> i = other j.
+Proof. destruct i, j; cbn; congruence. Qed.
+
+Local Lemma side_other_other i : other (other i) = i.
+Proof. destruct i; reflexivity. Qed.
+
+Local Lemma asep_world_dec (w : AsepWorld) : not_done w \/ ~ not_done w.
+Proof.
+  destruct w; [left; constructor|left; constructor|right; intro H; inversion H|
+    right; intro H; inversion H].
+Qed.
+
+(** An empty pool has no live transition. *)
+Lemma asep_empty_no_live c w u v :
+  erasable c -> tp_size (oc_pool c) = 0 -> ktrans (owned_interp c) w u v -> ~ not_done v.
+Proof.
+  intros He Hz HT Hv.
+  destruct (ktrans_step_label _ _ _ _ HT Hv) as (o & Ho & _).
+  destruct (sbisim_trans_l _ _ _ _ (owned_interp_terminal c He Hz) Ho) as (r & Hr & _).
+  apply trans_ret_inv in Hr as [_ Hl]; exact (step_label_not_val _ _ Hl).
+Qed.
+
+(** A ready lineage with one live transition has only live transitions. *)
+Lemma asep_local_live_exclusive (s : AsepState) i :
+  asep_state_ok s -> owned_side_ready i (as_cfg s) ->
+  (exists u v, ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u v /\ not_done v) ->
+  forall u v, ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u v -> not_done v.
+Proof.
+  intros Hok Hr (u0 & v0 & H0 & Hv0) u v HT.
+  destruct (asep_world_dec v) as [Hv|Hdead]; [exact Hv|exfalso].
+  destruct (ktrans_dead _ _ _ _ HT Hdead) as (x & Hx & _).
+  destruct (asep_local_terminal_lift s i x u Hok Hr Hx) as (s' & Hst & _ & _ & Hz & _).
+  pose proof (proj1 (asep_state_ok_stutter _ _ Hok Hst)) as He'.
+  destruct (ktrans_semiproper _ _ _ _ _ (asep_stutter_local _ _ i Hst) H0) as (u1 & H1 & _).
+  exact (asep_empty_no_live _ _ _ _ (erasable_project i _ He') Hz H1 Hv0).
+Qed.
+
+Theorem asep_auc_project (I : AsepState -> Prop) (i : side) G1 G2 P Q s :
+  asep_closed I -> asep_pred_ok G1 -> asep_pred_ok G2 -> asep_pred_ok P -> asep_pred_ok Q ->
+  asep_entails I i G1 P -> asep_entails I i G2 Q ->
+  asep_state_ok s -> I s ->
+  auc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  auc P Q (owned_interp (project i (as_cfg s))) (as_local s i).
+Proof.
+  intros HI HG1 HG2 HP HQ E1 E2 Hok0 HI0 H.
+  pose proof (asep_pred_ok_auc P Q HP HQ) as HA.
+  enough (Hmain : forall t w, auc G1 G2 t w -> forall s, asep_state_ok s -> I s ->
+    t ~ owned_interp (as_cfg s) -> w = as_global s ->
+    auc P Q (owned_interp (project i (as_cfg s))) (as_local s i))
+    by exact (Hmain _ _ H s Hok0 HI0 (reflexivity _) eq_refl).
+  clear s Hok0 HI0 H.
+  refine (auc_ind (fun t w => _) _ _).
+  - intros t w H2 s Hok Hs Et ->.
+    apply MatchA, (E2 s Hok Hs), (asep_pred_transport _ HG2 _ _ _ Et H2).
+  - intros t w Hstep (H1 & (t' & w' & HT) & Hnext) s Hok Hs Et ->.
+    destruct (ktrans_semiproper _ _ _ _ _ Et HT) as (t'' & HT'' & Et').
+    pose proof (asep_auc_live _ _ HG1 HG2 _ _ (proj2 (proj2 Hstep) _ _ HT)) as Hlive.
+    destruct (asep_visible_forward_ready s t'' w' Hok HT'' Hlive)
+      as (d & s' & i0 & Hst & Hr & Hm & Et'' & Ew).
+    destruct (asep_closed_silent I s d HI Hok Hs Hst) as [Hokd HId].
+    destruct (asep_closed_frontier I d s' HI Hokd HId (ex_intro _ i0 Hm)) as [Hok' HI'].
+    pose proof (Hnext t' w' HT s' Hok' HI'
+      ltac:(etransitivity; [exact Et'|exact Et'']) Ew) as IH'.
+    rewrite <- (proj2 (proj2 Hst) i).
+    apply (asep_pred_transport _ HA _ _ _ (symmetry (asep_stutter_local _ _ i Hst))).
+    destruct (side_eq_dec i0 i) as [<-|Hne].
+    + apply StepA; split; [|split].
+      * apply (E1 d Hokd HId); rewrite (proj1 (proj2 Hst)).
+        apply (asep_pred_transport _ HG1 t); [|exact H1].
+        etransitivity; [exact Et|exact (asep_stutter_global _ _ Hst)].
+      * destruct (asep_move_local _ _ i0 Hokd Hm) as (u & Hu & _).
+        exists u, (as_local s' i0); exact Hu.
+      * intros u v Hu.
+        destruct (asep_move_local _ _ i0 Hokd Hm) as (u0 & Hu0 & _).
+        pose proof (asep_local_live_exclusive d i0 Hokd Hr
+          (ex_intro _ u0 (ex_intro _ (as_local s' i0) (conj Hu0 (proj2 (proj2 Hok') i0))))
+          u v Hu) as Hv.
+        destruct (asep_local_lift d i0 u v Hokd Hr Hu Hv)
+          as (s'' & t3 & w3 & Hfr & _ & Ht3 & Et3 & Eu & Ew3 & Ev & _).
+        destruct (asep_closed_frontier I d s'' HI Hokd HId Hfr) as [Hok'' HI''].
+        assert (Etd : owned_interp (as_cfg d) ~ t).
+        { symmetry; etransitivity; [exact Et|exact (asep_stutter_global _ _ Hst)]. }
+        destruct (ktrans_semiproper _ _ _ _ _ Etd Ht3) as (t4 & Ht4 & Et4).
+        rewrite (proj1 (proj2 Hst)) in Ht4.
+        rewrite Ev; apply (asep_pred_transport _ HA _ _ _ (symmetry Eu)).
+        apply (Hnext t4 w3 Ht4 s'' Hok'' HI''); [|exact Ew3].
+        etransitivity; [symmetry; exact Et4|exact Et3].
+    + pose proof (side_other_cases i i0 Hne) as Hi; subst i.
+      destruct (asep_move_foreign _ _ i0 Hm) as [Ef Ew'].
+      rewrite <- Ew'; apply (asep_pred_transport _ HA _ _ _ (symmetry Ef)); exact IH'.
+Qed.
+
+Theorem asep_euc_project (I : AsepState -> Prop) (i : side) G1 G2 P Q s :
+  asep_closed I -> asep_pred_ok G1 -> asep_pred_ok G2 -> asep_pred_ok P -> asep_pred_ok Q ->
+  asep_entails I i G1 P -> asep_entails I i G2 Q ->
+  asep_state_ok s -> I s ->
+  euc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  euc P Q (owned_interp (project i (as_cfg s))) (as_local s i).
+Proof.
+  intros HI HG1 HG2 HP HQ E1 E2 Hok0 HI0 H.
+  pose proof (asep_pred_ok_euc P Q HP HQ) as HE.
+  enough (Hmain : forall t w, euc G1 G2 t w -> forall s, asep_state_ok s -> I s ->
+    t ~ owned_interp (as_cfg s) -> w = as_global s ->
+    euc P Q (owned_interp (project i (as_cfg s))) (as_local s i))
+    by exact (Hmain _ _ H s Hok0 HI0 (reflexivity _) eq_refl).
+  clear s Hok0 HI0 H.
+  refine (euc_ind (fun t w => _) _ _).
+  - intros t w H2 s Hok Hs Et ->.
+    apply MatchE, (E2 s Hok Hs), (asep_pred_transport _ HG2 _ _ _ Et H2).
+  - intros t w (H1 & t' & w' & HT & Hsucc & IH) s Hok Hs Et ->.
+    destruct (ktrans_semiproper _ _ _ _ _ Et HT) as (t'' & HT'' & Et').
+    pose proof (asep_euc_live _ _ HG1 HG2 _ _ Hsucc) as Hlive.
+    destruct (asep_visible_forward_owner s t'' w' Hok HT'' Hlive)
+      as (s' & u & i0 & Hfr & Et'' & Ew & Hu & Eu & Ef & Ewf).
+    destruct (asep_closed_frontier I s s' HI Hok Hs Hfr) as [Hok' HI'].
+    pose proof (IH s' Hok' HI' ltac:(etransitivity; [exact Et'|exact Et'']) Ew) as IH'.
+    destruct (side_eq_dec i0 i) as [<-|Hne].
+    + apply StepE; split.
+      * apply (E1 s Hok Hs), (asep_pred_transport _ HG1 _ _ _ Et H1).
+      * exists u, (as_local s' i0); split; [exact Hu|].
+        exact (asep_pred_transport _ HE _ _ _ (symmetry Eu) IH').
+    + pose proof (side_other_cases i i0 Hne) as Hi; subst i.
+      rewrite <- Ewf; exact (asep_pred_transport _ HE _ _ _ Ef IH').
+Qed.
+
+(** [Q] depends on the world only: a lineage whose pool is unfocused while
+    the other lineage runs keeps its world across its silent selections. *)
+Theorem asep_anc_project (I : AsepState -> Prop) (i : side) G1 G2 P Q s :
+  asep_closed I -> asep_pred_ok G2 -> asep_pred_ok Q ->
+  asep_entails I i G1 P -> asep_entails I i G2 Q ->
+  (forall t u w, Q t w -> Q u w) ->
+  asep_state_ok s -> I s ->
+  (exists u v, ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u v /\ not_done v) ->
+  anc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  anc P Q (owned_interp (project i (as_cfg s))) (as_local s i).
+Proof.
+  intros HI HG2 HQ E1 E2 HQw Hok Hs Hlive (H1 & Hcan & Hnext).
+  split; [exact (E1 s Hok Hs H1)|split].
+  { destruct Hlive as (u0 & v0 & H0 & _); exists u0, v0; exact H0. }
+  intros u v Hu.
+  assert (Hready : owned_side_ready i (as_cfg s) -> Q u v).
+  { intro Hr.
+    pose proof (asep_local_live_exclusive s i Hok Hr Hlive u v Hu) as Hv.
+    destruct (asep_local_lift s i u v Hok Hr Hu Hv)
+      as (s' & t' & w' & Hfr & _ & Ht' & Et' & Eu & Ew & Ev & _).
+    destruct (asep_closed_frontier I s s' HI Hok Hs Hfr) as [Hok' HI'].
+    rewrite Ev; apply (asep_pred_transport _ HQ _ _ _ (symmetry Eu)).
+    apply (E2 s' Hok' HI'); rewrite <- Ew.
+    exact (asep_pred_transport _ HG2 _ _ _ Et' (Hnext t' w' Ht')). }
+  destruct (tp_focus (oc_pool (as_cfg s))) as [j|] eqn:Hf; [|exact (Hready (or_introl Hf))].
+  destruct (side_eq_dec (Vector.nth (tp_tags (oc_pool (as_cfg s))) j) i) as [Hj|Hj];
+    [exact (Hready (or_intror (ex_intro _ j (conj Hf Hj))))|].
+  assert (Hlf : tp_focus (oc_pool (project i (as_cfg s))) = None)
+    by exact (project_focus_foreign i (oc_pool (as_cfg s)) j Hf Hj).
+  assert (Hln : 0 < tp_size (oc_pool (project i (as_cfg s)))).
+  { destruct (Nat.eq_dec (tp_size (oc_pool (project i (as_cfg s)))) 0) as [Hz|Hz]; [exfalso|lia].
+    destruct Hlive as (u0 & v0 & H0 & Hv0).
+    exact (asep_empty_no_live _ _ _ _ (erasable_project i _ (proj1 Hok)) Hz H0 Hv0). }
+  assert (Hstay : forall u' v',
+    ktrans (owned_interp (project i (as_cfg s))) (as_local s i) u' v' -> v' = as_local s i).
+  { intros u' v' Hu'.
+    destruct (asep_world_dec v') as [Hv|Hv].
+    - destruct (ktrans_step_label _ _ _ _ Hu' Hv) as (o & Ho & ->).
+      pose proof (owned_unfocused_tau _ _ _ Hlf Hln Ho) as Hl.
+      destruct o; [discriminate Hl|reflexivity].
+    - destruct (ktrans_dead _ _ _ _ Hu' Hv) as (x & Hx & _).
+      pose proof (owned_unfocused_tau _ _ _ Hlf Hln Hx) as Hl; discriminate Hl. }
+  destruct Hcan as (t1 & w1 & Ht1).
+  pose proof (proj1 HG2 _ _ (Hnext t1 w1 Ht1)) as Hlive1.
+  destruct (asep_visible_forward_owner s t1 w1 Hok Ht1 Hlive1)
+    as (s' & r & i0 & Hfr & Et1 & Ew1 & Hr & _ & _ & Ewf).
+  destruct (asep_closed_frontier I s s' HI Hok Hs Hfr) as [Hok' HI'].
+  assert (HQ' : Q (owned_interp (project i (as_cfg s'))) (as_local s' i)).
+  { apply (E2 s' Hok' HI'); rewrite <- Ew1.
+    exact (asep_pred_transport _ HG2 _ _ _ Et1 (Hnext t1 w1 Ht1)). }
+  assert (Hw' : as_local s' i = as_local s i).
+  { destruct (side_eq_dec i0 i) as [<-|Hne]; [exact (Hstay _ _ Hr)|].
+    rewrite (side_other_cases i i0 Hne); exact Ewf. }
+  rewrite (Hstay u v Hu); rewrite Hw' in HQ'; exact (HQw _ _ _ HQ').
+Qed.
+
+(** Reach an enabled state of lineage [i] without changing its runner or world. *)
+Lemma asep_release_descent (I : AsepState -> Prop) (i : side) (rank : AsepState -> nat) G0 :
+  asep_closed I -> asep_pred_ok G0 -> asep_release i I rank ->
+  forall s, asep_state_ok s -> I s -> agc G0 (owned_interp (as_cfg s)) (as_global s) ->
+  exists d, asep_state_ok d /\ I d /\ agc G0 (owned_interp (as_cfg d)) (as_global d) /\
+    asep_enabled i d /\
+    owned_interp (project i (as_cfg s)) ~ owned_interp (project i (as_cfg d)) /\
+    as_local d i = as_local s i.
+Proof.
+  intros HI HG0 Hrel.
+  pose proof (asep_pred_ok_agc G0 HG0) as HA.
+  enough (H : forall k s, rank s < k -> asep_state_ok s -> I s ->
+    agc G0 (owned_interp (as_cfg s)) (as_global s) ->
+    exists d, asep_state_ok d /\ I d /\ agc G0 (owned_interp (as_cfg d)) (as_global d) /\
+      asep_enabled i d /\
+      owned_interp (project i (as_cfg s)) ~ owned_interp (project i (as_cfg d)) /\
+      as_local d i = as_local s i)
+    by (intro s; exact (H (S (rank s)) s (Nat.lt_succ_diag_r _))).
+  induction k as [|k IH]; intros s Hk Hok Hs Hg; [lia|].
+  pose proof Hg as Hstep; step in Hstep; destruct Hstep as (_ & (t1 & w1 & Ht1) & Hnext).
+  assert (Hlive : exists u v, ktrans (owned_interp (as_cfg s)) (as_global s) u v /\ not_done v)
+    by (exists t1, w1; split; [exact Ht1|exact (proj1 HA _ _ (Hnext t1 w1 Ht1))]).
+  destruct (Hrel s Hok Hs Hlive) as [(s' & Hst & Hen)|(s' & Hm & Hlt)].
+  - destruct (asep_closed_silent I s s' HI Hok Hs Hst) as [Hok' HI'].
+    exists s'; split; [exact Hok'|split; [exact HI'|split; [|split; [exact Hen|split]]]].
+    + rewrite (proj1 (proj2 Hst)).
+      exact (asep_pred_transport _ HA _ _ _ (asep_stutter_global _ _ Hst) Hg).
+    + exact (asep_stutter_local _ _ i Hst).
+    + exact (proj2 (proj2 Hst) i).
+  - destruct (asep_closed_frontier I s s' HI Hok Hs (ex_intro _ (other i) Hm)) as [Hok' HI'].
+    destruct (asep_move_global _ _ _ Hok Hm) as (u & Hu & Eu).
+    pose proof (asep_pred_transport _ HA _ _ _ Eu (Hnext u _ Hu)) as Hg'.
+    destruct (IH s' ltac:(lia) Hok' HI' Hg') as (d & Hokd & Hd & Hgd & Hen & El & Ew).
+    destruct (asep_move_foreign _ _ (other i) Hm) as [Ef Ewf].
+    rewrite side_other_other in Ef, Ewf.
+    exists d; split; [exact Hokd|split; [exact Hd|split; [exact Hgd|split; [exact Hen|split]]]].
+    + etransitivity; [exact Ef|exact El].
+    + rewrite Ew; exact Ewf.
+Qed.
+
+Theorem asep_agc_project (I : AsepState -> Prop) (i : side) (rank : AsepState -> nat) G0 P s :
+  asep_closed I -> asep_pred_ok G0 -> asep_pred_ok P ->
+  asep_entails I i G0 P -> asep_release i I rank ->
+  asep_state_ok s -> I s ->
+  agc G0 (owned_interp (as_cfg s)) (as_global s) ->
+  agc P (owned_interp (project i (as_cfg s))) (as_local s i).
+Proof.
+  intros HI HG0 HP E0 Hrel Hok0 Hs0 Hg0.
+  pose proof (asep_pred_ok_agc G0 HG0) as HA.
+  enough (H : forall t w, (exists s, asep_state_ok s /\ I s /\
+      agc G0 (owned_interp (as_cfg s)) (as_global s) /\
+      t ~ owned_interp (project i (as_cfg s)) /\ w = as_local s i) -> agc P t w)
+    by (apply H; exists s; split; [exact Hok0|split; [exact Hs0|split; [exact Hg0|]]];
+        split; reflexivity).
+  clear s Hok0 Hs0 Hg0.
+  coinduction R CIH; intros t w (s & Hok & Hs & Hg & Et & ->).
+  destruct (asep_release_descent I i rank G0 HI HG0 Hrel s Hok Hs Hg)
+    as (d & Hokd & Hd & Hgd & (Hr & Hen) & El & Ew).
+  pose proof Hgd as Hstep; step in Hstep; destruct Hstep as (H0 & _ & Hnext).
+  assert (Etd : t ~ owned_interp (project i (as_cfg d))) by (etransitivity; [exact Et|exact El]).
+  rewrite <- Ew; split; [|split].
+  - exact (asep_pred_transport _ HP _ _ _ (symmetry Etd) (E0 d Hokd Hd H0)).
+  - destruct Hen as (u & v & Hu & _).
+    destruct (ktrans_semiproper _ _ _ _ _ (symmetry Etd) Hu) as (u' & Hu' & _).
+    exists u', v; exact Hu'.
+  - intros u v Hu.
+    destruct (ktrans_semiproper _ _ _ _ _ Etd Hu) as (u' & Hu' & Eu).
+    pose proof (asep_local_live_exclusive d i Hokd Hr Hen u' v Hu') as Hv.
+    destruct (asep_local_lift d i u' v Hokd Hr Hu' Hv)
+      as (s' & t3 & w3 & Hfr & _ & Ht3 & Et3 & Eu' & Ew3 & Ev & _).
+    destruct (asep_closed_frontier I d s' HI Hokd Hd Hfr) as [Hok' HI'].
+    apply CIH; exists s'; split; [exact Hok'|split; [exact HI'|split]].
+    + rewrite <- Ew3; exact (asep_pred_transport _ HA _ _ _ Et3 (Hnext t3 w3 Ht3)).
+    + split; [etransitivity; [exact Eu|exact Eu']|exact Ev].
+Qed.
+
+(** A run that selects lineage [i] infinitely often and keeps [P] on its
+    runner is an [EG P] witness for that runner. *)
+Theorem asep_egc_project (i : side) (P : AsepPred) (s0 : AsepState)
+    (e : Execution AsepState (option side) unit) :
+  asep_pred_ok P -> execution_valid asep_run_step (eq s0) e ->
+  (forall n, asep_state_ok (states e n)) ->
+  (forall n, P (owned_interp (project i (as_cfg (states e n)))) (as_local (states e n) i)) ->
+  infinitely (fun n => selected e n = Some i) ->
+  egc P (owned_interp (project i (as_cfg s0))) (as_local s0 i).
+Proof.
+  intros HP [H0 Hrun] Hok HPn Hinf; rewrite H0.
+  unshelve eapply (egc_of_sequence
+    (fun n => owned_interp (project i (as_cfg (states e n))))
+    (fun n => as_local (states e n) i)
+    (fun n => selected e n = Some i) P _ _ _ _ _ _ 0).
+  - intro n; cbn beta; destruct (selected e n) as [j|]; [destruct (side_eq_dec j i) as [->|Hj]|];
+      [left; reflexivity|right; congruence|right; discriminate].
+  - exact Hinf.
+  - exact HPn.
+  - exact (proj2 HP).
+  - intros n Hn; pose proof (Hrun n) as Hs; cbn beta in Hn; revert Hn Hs.
+    destruct (selected e n) as [j|]; intros Hn Hs; cbn [asep_run_step] in Hs.
+    + assert (Hj : i = other j) by (destruct i, j; cbn; congruence).
+      subst i; exact (asep_move_foreign _ _ j Hs).
+    + split; [exact (asep_stutter_local _ _ i Hs)|apply (proj2 (proj2 Hs))].
+  - intros n Hv; pose proof (Hrun n) as Hs; cbn beta in Hv; rewrite Hv in Hs.
+    exact (asep_move_local _ _ i (Hok n) Hs).
+Qed.
+
+(** A returning shared runner returns on each lineage, at the shared final state. *)
+Theorem asep_ret_split (I : AsepState -> Prop) (R RC RP : AsepRet) (s : AsepState) :
+  asep_closed I ->
+  (forall s', asep_state_ok s' -> I s' -> tp_size (oc_pool (as_cfg s')) = 0 ->
+     R (joined_state (as_cfg s'), tt) (as_global s') ->
+     RC (local_state Child (as_cfg s'), tt) (as_local s' Child) /\
+     RP (local_state Parent (as_cfg s'), tt) (as_local s' Parent)) ->
+  asep_state_ok s -> I s ->
+  entails (SSig * unit) true (CRet R) (owned_interp (as_cfg s)) (as_global s) ->
+  entails (SSig * unit) true (CRet RC) (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
+  entails (SSig * unit) true (CRet RP) (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
+Proof.
+  intros HI Hfin Hok Hs HR.
+  destruct (asep_ret_local_frontier R _ _ HR) as (r & u & Hu).
+  destruct (owned_trans_forward _ _ _ (proj1 Hok) Hu)
+    as [(d & i & og & ol & c' & _ & _ & _ & Hl & _)|(d & Hst & Hz & _ & _)];
+    [exfalso; exact (step_label_not_val _ _ (eq_sym Hl))|].
+  pose proof (asep_stutter_restate s d Hst) as Hst'.
+  destruct (asep_closed_silent I s _ HI Hok Hs Hst') as [Hok' HI'].
+  pose proof (proj1 Hok') as Hed; cbn [as_cfg asep_restate] in Hed.
+  assert (HRd : R (joined_state d, tt) (as_global s)).
+  { apply (asep_ret_empty d R (as_global s) Hed Hz).
+    exact (asep_pred_transport _ (asep_pred_ok_entails _) _ _ _
+      (asep_stutter_global _ _ Hst') HR). }
+  destruct (Hfin _ Hok' HI' Hz HRd) as [HC HP]; cbn [as_cfg as_local asep_restate] in HC, HP.
+  assert (Hloc : forall j (Rj : AsepRet), Rj (local_state j d, tt) (as_local s j) ->
+    entails (SSig * unit) true (CRet Rj) (owned_interp (project j (as_cfg s))) (as_local s j)).
+  { intros j Rj Hj.
+    apply (asep_pred_transport _ (asep_pred_ok_entails _)
+      (Ret (joined_state (project j d), tt) : AsepTree)).
+    - symmetry; etransitivity; [exact (asep_stutter_local _ _ j Hst')|].
+      exact (owned_interp_terminal _ (erasable_project j d Hed) (project_size_terminal j d Hz)).
+    - rewrite owned_joined_state_project; apply ret_ret; [exact (proj2 (proj2 Hok) j)|exact Hj]. }
+  split; [exact (Hloc Child RC HC)|exact (Hloc Parent RP HP)].
+Qed.
+
+Corollary asep_auc_split (I : AsepState -> Prop) G1 G2 PC QC PP QP s :
+  asep_closed I -> asep_pred_ok G1 -> asep_pred_ok G2 ->
+  asep_pred_ok PC -> asep_pred_ok QC -> asep_pred_ok PP -> asep_pred_ok QP ->
+  asep_entails I Child G1 PC -> asep_entails I Child G2 QC ->
+  asep_entails I Parent G1 PP -> asep_entails I Parent G2 QP ->
+  asep_state_ok s -> I s ->
+  auc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  auc PC QC (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
+  auc PP QP (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
+Proof.
+  intros HI HG1 HG2 HPC HQC HPP HQP E1C E2C E1P E2P Hok Hs H; split;
+    [exact (asep_auc_project I Child G1 G2 PC QC s HI HG1 HG2 HPC HQC E1C E2C Hok Hs H)
+    |exact (asep_auc_project I Parent G1 G2 PP QP s HI HG1 HG2 HPP HQP E1P E2P Hok Hs H)].
+Qed.
+
+Corollary asep_euc_split (I : AsepState -> Prop) G1 G2 PC QC PP QP s :
+  asep_closed I -> asep_pred_ok G1 -> asep_pred_ok G2 ->
+  asep_pred_ok PC -> asep_pred_ok QC -> asep_pred_ok PP -> asep_pred_ok QP ->
+  asep_entails I Child G1 PC -> asep_entails I Child G2 QC ->
+  asep_entails I Parent G1 PP -> asep_entails I Parent G2 QP ->
+  asep_state_ok s -> I s ->
+  euc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  euc PC QC (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
+  euc PP QP (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
+Proof.
+  intros HI HG1 HG2 HPC HQC HPP HQP E1C E2C E1P E2P Hok Hs H; split;
+    [exact (asep_euc_project I Child G1 G2 PC QC s HI HG1 HG2 HPC HQC E1C E2C Hok Hs H)
+    |exact (asep_euc_project I Parent G1 G2 PP QP s HI HG1 HG2 HPP HQP E1P E2P Hok Hs H)].
+Qed.
+
+Corollary asep_anc_split (I : AsepState -> Prop) G1 G2 PC QC PP QP s :
+  asep_closed I -> asep_pred_ok G2 -> asep_pred_ok QC -> asep_pred_ok QP ->
+  asep_entails I Child G1 PC -> asep_entails I Child G2 QC ->
+  asep_entails I Parent G1 PP -> asep_entails I Parent G2 QP ->
+  (forall t u w, QC t w -> QC u w) -> (forall t u w, QP t w -> QP u w) ->
+  asep_state_ok s -> I s ->
+  (exists u v, ktrans (owned_interp (project Child (as_cfg s))) (as_local s Child) u v /\
+     not_done v) ->
+  (exists u v, ktrans (owned_interp (project Parent (as_cfg s))) (as_local s Parent) u v /\
+     not_done v) ->
+  anc G1 G2 (owned_interp (as_cfg s)) (as_global s) ->
+  anc PC QC (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
+  anc PP QP (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
+Proof.
+  intros HI HG2 HQC HQP E1C E2C E1P E2P SC SP Hok Hs LC LP H; split;
+    [exact (asep_anc_project I Child G1 G2 PC QC s HI HG2 HQC E1C E2C SC Hok Hs LC H)
+    |exact (asep_anc_project I Parent G1 G2 PP QP s HI HG2 HQP E1P E2P SP Hok Hs LP H)].
+Qed.
+
+Corollary asep_agc_split (I : AsepState -> Prop) (rankC rankP : AsepState -> nat) G0 PC PP s :
+  asep_closed I -> asep_pred_ok G0 -> asep_pred_ok PC -> asep_pred_ok PP ->
+  asep_entails I Child G0 PC -> asep_entails I Parent G0 PP ->
+  asep_release Child I rankC -> asep_release Parent I rankP ->
+  asep_state_ok s -> I s ->
+  agc G0 (owned_interp (as_cfg s)) (as_global s) ->
+  agc PC (owned_interp (project Child (as_cfg s))) (as_local s Child) /\
+  agc PP (owned_interp (project Parent (as_cfg s))) (as_local s Parent).
+Proof.
+  intros HI HG0 HPC HPP EC EP RC RP Hok Hs H; split;
+    [exact (asep_agc_project I Child rankC G0 PC s HI HG0 HPC EC RC Hok Hs H)
+    |exact (asep_agc_project I Parent rankP G0 PP s HI HG0 HPP EP RP Hok Hs H)].
+Qed.
+
 Theorem asep_egc_run (I : AsepState -> Prop) (P Q : AsepPred)
-    (s0 : AsepState) (e : Execution AsepState OwnedAction unit) :
+    (s0 : AsepState) (e : Execution AsepState (option side) unit) :
   asep_pred_ok P -> asep_pred_ok Q ->
-  execution_valid (fun a s (_ : unit) s' => asep_step s a s') (eq s0) e ->
+  execution_valid asep_run_step (eq s0) e ->
   (forall n, asep_at I P Q (states e n)) ->
-  (forall i, infinitely (fun n =>
-    owner_visible i (as_cfg (states e n)) (selected e n)
-      (as_cfg (states e (S n))))) ->
+  (forall i, infinitely (fun n => selected e n = Some i)) ->
   egc (asep_sat I P Q) (owned_interp (as_cfg s0)) (as_global s0) /\
   asep_sat I (egc P) (egc Q) (owned_interp (as_cfg s0)) (as_global s0).
 Proof.
@@ -1507,63 +1892,30 @@ Proof.
     Q (owned_interp (project Parent (as_cfg (states e n)))) (as_local (states e n) Parent)).
   { intro n; pose proof (asep_at_inv I P Q (states e n) (Hassn n)) as H.
     exact (proj2 (proj2 (proj2 H))). }
-  assert (Hdec : forall i n,
-    {owner_visible i (as_cfg (states e n)) (selected e n) (as_cfg (states e (S n)))} +
-    {~ owner_visible i (as_cfg (states e n)) (selected e n) (as_cfg (states e (S n)))}).
-  { intros i n; unfold owner_visible.
-    destruct (side_eq_dec (owner (selected e n)) i);
-      destruct (erase_action_label (selected e n) (joined_heap (as_cfg (states e (S n)))));
-      [left|right|right|right]; intuition discriminate. }
   assert (Hlocal : forall i, egc (match i with Child => P | Parent => Q end)
     (owned_interp (project i (as_cfg s0))) (as_local s0 i)).
-  { intro i; rewrite H0.
-    unshelve eapply (egc_of_sequence
-      (fun n => owned_interp (project i (as_cfg (states e n))))
-      (fun n => as_local (states e n) i)
-      (fun n => owner_visible i (as_cfg (states e n)) (selected e n) (as_cfg (states e (S n))))
-      (match i with Child => P | Parent => Q end) _ _ _ _ _ _ 0).
-    - apply Hdec.
-    - apply Hinf.
-    - intro n; destruct i; [exact (proj1 (Hpair n))|exact (proj2 (Hpair n))].
-    - destruct i; [exact (proj2 HP)|exact (proj2 HQ)].
-    - intros n Hn; eapply asep_invisible; [apply Hok|apply Hrun|exact Hn].
-    - intros n [Ho Hv].
-      destruct (owned_owner_ktrans _ _ _ i (as_local (states e n) i)
-        (proj1 (Hok n)) (proj1 (Hrun n)) Ho Hv (proj2 (proj2 (Hok n)) i)) as (u & Hu & Eu).
-      exists u; split; [|exact Eu].
-      rewrite (proj2 (Hrun n)); cbn [asep_advance as_global as_local as_cfg];
-        rewrite (proj2 (side_eqb_spec _ _) Ho); exact Hu. }
+  { intro i; apply (asep_egc_project i _ s0 e); [destruct i; assumption|exact (conj H0 Hrun)
+      |exact Hok| |apply Hinf].
+    intro n; destruct i; [exact (proj1 (Hpair n))|exact (proj2 (Hpair n))]. }
   split.
   - rewrite H0.
     unshelve eapply (egc_of_sequence
       (fun n => owned_interp (as_cfg (states e n)))
       (fun n => as_global (states e n))
-      (fun n => erase_action_label (selected e n) (joined_heap (as_cfg (states e (S n)))) <> None)
+      (fun n => selected e n <> None)
       (asep_sat I P Q) _ _ _ _ _ _ 0).
-    + intro n; cbn beta; destruct (erase_action_label (selected e n)
-        (joined_heap (as_cfg (states e (S n))))); [left; discriminate|right; tauto].
-    + intro n; destruct (Hinf Child n) as (m & Hm & _ & Hv); exists m; auto.
+    + intro n; cbn beta; destruct (selected e n); [left; discriminate|right; tauto].
+    + intro n; destruct (Hinf Child n) as (m & Hm & Hv); exists m.
+      split; [exact Hm|rewrite Hv; discriminate].
     + intro n; apply asep_sat_intro, Hassn.
     + exact (proj2 (asep_sat_pred_ok I P Q)).
-    + intros n Hn; cbn beta in Hn.
-      assert (Hnone : erase_action_label (selected e n)
-        (joined_heap (as_cfg (states e (S n)))) = None).
-      { destruct (erase_action_label (selected e n)
-          (joined_heap (as_cfg (states e (S n))))) eqn:E; [|reflexivity].
-        exfalso; apply Hn; discriminate. }
-      split.
-      * apply owned_interp_silent; [exact (proj1 (proj1 (Hok n)))|].
-        apply rt_step; exists (selected e n); split; [exact (proj1 (Hrun n))|exact Hnone].
-      * rewrite (proj2 (Hrun n)); cbn [asep_advance as_global as_local as_cfg]; unfold action_logs; rewrite Hnone; reflexivity.
-    + intros n Hv; cbn beta in Hv.
-      destruct (erase_action_label (selected e n)
-        (joined_heap (as_cfg (states e (S n))))) as [l|] eqn:Hl; [|contradiction].
-      destruct (owned_interp_visible (as_cfg (states e n)) (as_cfg (states e n)) (selected e n)
-        (as_cfg (states e (S n))) l (proj1 (proj1 (Hok n))) (rt_refl _ _ _)
-        (proj1 (Hrun n)) Hl) as (u & Hu & Eu).
-      exists u; split; [|exact Eu].
-      rewrite (proj2 (Hrun n)); cbn [asep_advance as_global as_local as_cfg]; eapply owned_label_ktrans;
-        [exact Hl|exact Hu|exact (proj1 (proj2 (Hok n)))].
+    + intros n Hn; pose proof (Hrun n) as Hs; cbn beta in Hn; revert Hn Hs.
+      destruct (selected e n) as [j|]; intros Hn Hs; [exfalso; apply Hn; discriminate|].
+      cbn [asep_run_step] in Hs.
+      split; [exact (asep_stutter_global _ _ Hs)|exact (proj1 (proj2 Hs))].
+    + intros n Hv; pose proof (Hrun n) as Hs; cbn beta in Hv; revert Hv Hs.
+      destruct (selected e n) as [j|]; intros Hv Hs; [|exfalso; apply Hv; reflexivity].
+      cbn [asep_run_step] in Hs; exact (asep_move_global _ _ j (Hok n) Hs).
   - apply asep_sat_intro, asep_at_intro.
     + rewrite H0; apply Hok.
     + rewrite H0; exact (proj1 (proj2 (Hassn 0))).
