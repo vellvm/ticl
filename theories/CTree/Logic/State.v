@@ -1041,7 +1041,7 @@ Section StateELemmas.
   Lemma au_put {b : bool}: forall (s': S) (w: WorldW S) (φ : ticllW S) (ψ : ticl_at (writerE S) (S * unit) b),
       is_active w ->
       entails unit false φ (log s': ctreeW S B unit) w ->
-      entails unit false φ (log s': ctreeW S B unit) (Pas (Log s')) ->
+      entails unit false φ (log s': ctreeW S B unit) (Wait s') ->
       entails (S * unit) b ψ (Ret (s', tt): ctreeW S B (S * unit)) (Observed s') ->
       entails (S * unit) b (Cu Q_A φ ψ) (instr_stateE (put s': ctree (stateE S) B unit) s) w.
   Proof.
@@ -1072,7 +1072,7 @@ Section StateELemmas.
   Lemma eur_put: forall (s': S) (w: WorldW S) (ψ : ticllW S) (R : S * unit -> WorldW S -> Prop),
       is_active w ->
       <( {log s': ctreeW S B unit}, {w} |=L ψ )> ->
-      <( {log s': ctreeW S B unit}, {Pas (Log s')} |=L ψ )> ->
+      <( {log s': ctreeW S B unit}, {Wait s'} |=L ψ )> ->
       R (s', tt) (Observed s') ->
       <( {instr_stateE (put s': ctree (stateE S) B unit) s}, w |=R ψ EU ret R )>.
   Proof.

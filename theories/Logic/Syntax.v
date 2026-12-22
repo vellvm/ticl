@@ -118,6 +118,9 @@ Abbreviation obs_with R :=
 (** The world right after [Log s] was answered. *)
 Abbreviation Observed s := (Act (Log s) tt).
 
+(** The world right after [Log s] was asked, before its answer. *)
+Abbreviation Wait s := (Pas (Log s)).
+
 (** * One grammar for formulas and judgments. Constructor indices enforce sorts. *)
 Bind Scope ticl_scope with ticl.
 Module TiclNotations.

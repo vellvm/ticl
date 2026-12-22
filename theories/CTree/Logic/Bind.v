@@ -120,7 +120,7 @@ Lemma qnext_log_ask_iff {W B X} q (o : W) (t : ctreeW W B X)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   is_active w ->
   qnext q P Q (log o;; t) w <->
-  P (log o;; t) w /\ Q (log o;; t) (Pas (Log o)).
+  P (log o;; t) w /\ Q (log o;; t) (Wait o).
 Proof.
   intros Ha.
   unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
@@ -132,8 +132,8 @@ Lemma qnext_log_rcv_iff {W B X} q (o : W) (t : ctreeW W B X)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
     (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) :
-  qnext q P Q (log o;; t) (Pas (Log o)) <->
-  P (log o;; t) (Pas (Log o)) /\ Q t (Observed o).
+  qnext q P Q (log o;; t) (Wait o) <->
+  P (log o;; t) (Wait o) /\ Q t (Observed o).
 Proof.
   unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
   rewrite (qnext_vis_rcv_iff q (Log o) (fun _ => t) tt P Q HP HP_live HQ).
@@ -586,15 +586,15 @@ Section LogLemmas.
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
     is_active w ->
     entails X b (Cx Q_A phi psi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Pas (Log s)).
+    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Wait s).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     now rewrite an_vis_ask by exact Ha.
   Qed.
   Lemma an_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
-    entails X b (Cx Q_A phi psi) (log s;; k) (Pas (Log s)) <->
-    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b psi k (Observed s).
+    entails X b (Cx Q_A phi psi) (log s;; k) (Wait s) <->
+    entails X false phi (log s;; k) (Wait s) /\ entails X b psi k (Observed s).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     rewrite (an_vis_rcv (b:=b) (Log s) _ tt); split.
@@ -606,16 +606,16 @@ Section LogLemmas.
     is_active w ->
     entails X b (Cu Q_A phi psi) (log s;; k) w <->
     entails X b psi (log s;; k) w \/
-    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_A phi psi) (log s;; k) (Pas (Log s))).
+    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_A phi psi) (log s;; k) (Wait s)).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     now rewrite <- au_vis_ask by exact Ha.
   Qed.
   Lemma au_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
-    entails X b (Cu Q_A phi psi) (log s;; k) (Pas (Log s)) <->
-    entails X b psi (log s;; k) (Pas (Log s)) \/
-    (entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b (Cu Q_A phi psi) k (Observed s)).
+    entails X b (Cu Q_A phi psi) (log s;; k) (Wait s) <->
+    entails X b psi (log s;; k) (Wait s) \/
+    (entails X false phi (log s;; k) (Wait s) /\ entails X b (Cu Q_A phi psi) k (Observed s)).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     rewrite <- (au_vis_rcv (b:=b) (Log s) _ tt); split.
@@ -625,15 +625,15 @@ Section LogLemmas.
   Lemma ag_log_ask_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
     is_active w ->
     entails X false (Cg Q_A phi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X false (Cg Q_A phi) (log s;; k) (Pas (Log s)).
+    entails X false phi (log s;; k) w /\ entails X false (Cg Q_A phi) (log s;; k) (Wait s).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     pose proof (ag_vis_ask (Log s) (fun _ : unit => k) w phi Ha) as Hag.
     ticl_normalize in Hag; now rewrite <- Hag.
   Qed.
   Lemma ag_log_rcv_iff {X W} (s : W) (k : ctreeW W B X) (phi : ticll (writerE W)) :
-    entails X false (Cg Q_A phi) (log s;; k) (Pas (Log s)) <->
-    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X false (Cg Q_A phi) k (Observed s).
+    entails X false (Cg Q_A phi) (log s;; k) (Wait s) <->
+    entails X false phi (log s;; k) (Wait s) /\ entails X false (Cg Q_A phi) k (Observed s).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     pose proof (ag_vis_rcv (Log s) (fun _ : unit => k) tt phi) as Hag.
@@ -645,15 +645,15 @@ Section LogLemmas.
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
     is_active w ->
     entails X b (Cx Q_E phi psi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Pas (Log s)).
+    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Wait s).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     now rewrite en_vis_ask by exact Ha.
   Qed.
   Lemma en_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
-    entails X b (Cx Q_E phi psi) (log s;; k) (Pas (Log s)) <->
-    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b psi k (Observed s).
+    entails X b (Cx Q_E phi psi) (log s;; k) (Wait s) <->
+    entails X false phi (log s;; k) (Wait s) /\ entails X b psi k (Observed s).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     rewrite (en_vis_rcv (b:=b) (Log s) _); split.
@@ -665,16 +665,16 @@ Section LogLemmas.
     is_active w ->
     entails X b (Cu Q_E phi psi) (log s;; k) w <->
     entails X b psi (log s;; k) w \/
-    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_E phi psi) (log s;; k) (Pas (Log s))).
+    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_E phi psi) (log s;; k) (Wait s)).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     now rewrite <- eu_vis_ask by exact Ha.
   Qed.
   Lemma eu_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
-    entails X b (Cu Q_E phi psi) (log s;; k) (Pas (Log s)) <->
-    entails X b psi (log s;; k) (Pas (Log s)) \/
-    (entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b (Cu Q_E phi psi) k (Observed s)).
+    entails X b (Cu Q_E phi psi) (log s;; k) (Wait s) <->
+    entails X b psi (log s;; k) (Wait s) \/
+    (entails X false phi (log s;; k) (Wait s) /\ entails X b (Cu Q_E phi psi) k (Observed s)).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     rewrite <- (eu_vis_rcv (b:=b) (Log s) _); split.
@@ -684,15 +684,15 @@ Section LogLemmas.
   Lemma eg_log_ask_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
     is_active w ->
     entails X false (Cg Q_E phi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X false (Cg Q_E phi) (log s;; k) (Pas (Log s)).
+    entails X false phi (log s;; k) w /\ entails X false (Cg Q_E phi) (log s;; k) (Wait s).
   Proof.
     intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     pose proof (eg_vis_ask (Log s) (fun _ : unit => k) w phi Ha) as Heg.
     ticl_normalize in Heg; now rewrite <- Heg.
   Qed.
   Lemma eg_log_rcv_iff {X W} (s : W) (k : ctreeW W B X) (phi : ticll (writerE W)) :
-    entails X false (Cg Q_E phi) (log s;; k) (Pas (Log s)) <->
-    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X false (Cg Q_E phi) k (Observed s).
+    entails X false (Cg Q_E phi) (log s;; k) (Wait s) <->
+    entails X false phi (log s;; k) (Wait s) /\ entails X false (Cg Q_E phi) k (Observed s).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
     pose proof (eg_vis_rcv (Log s) (fun _ : unit => k) phi) as Heg.
@@ -706,7 +706,7 @@ Section LogLemmas.
       (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
     is_active w ->
     entails X false phi (log s;; k) w ->
-    entails X false phi' (log s;; k) (Pas (Log s)) ->
+    entails X false phi' (log s;; k) (Wait s) ->
     entails X b psi k (Observed s) ->
     entails X b (Cx Q_A phi (Cx Q_A phi' psi)) (log s;; k) w.
   Proof.
@@ -723,7 +723,7 @@ Section LogLemmas.
       (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
     is_active w ->
     entails X false phi (log s;; k) w ->
-    entails X false phi (log s;; k) (Pas (Log s)) ->
+    entails X false phi (log s;; k) (Wait s) ->
     entails X b (Cu Q_A phi psi) k (Observed s) ->
     entails X b (Cu Q_A phi psi) (log s;; k) w.
   Proof.
@@ -740,7 +740,7 @@ Section LogLemmas.
       (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
     is_active w ->
     entails X false phi (log s;; k) w ->
-    entails X false phi' (log s;; k) (Pas (Log s)) ->
+    entails X false phi' (log s;; k) (Wait s) ->
     entails X b psi k (Observed s) ->
     entails X b (Cx Q_E phi (Cx Q_E phi' psi)) (log s;; k) w.
   Proof.
@@ -752,7 +752,7 @@ Section LogLemmas.
       (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
     is_active w ->
     entails X false phi (log s;; k) w ->
-    entails X false phi (log s;; k) (Pas (Log s)) ->
+    entails X false phi (log s;; k) (Wait s) ->
     entails X b (Cu Q_E phi psi) k (Observed s) ->
     entails X b (Cu Q_E phi psi) (log s;; k) w.
   Proof.

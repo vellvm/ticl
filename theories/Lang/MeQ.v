@@ -139,11 +139,11 @@ Module ME.
       apply ret_ret; auto with ticl.
     Qed.
 
-    (** Popping logs the head: ask from [w], then receive at [Pas (Log h)]. *)
+    (** Popping logs the head: ask from [w], then receive at [Wait h]. *)
     Lemma anr_pop_cons: forall w h ts (φ : ticll (writerE T)),
         is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
-        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R φ AN (φ AN ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
       intros; unfold instr_prog; cbn.
@@ -159,7 +159,7 @@ Module ME.
     Lemma aur_pop_cons: forall w h ts (φ : ticll (writerE T)),
         is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
-        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Observed h} )>.
     Proof.
       intros; unfold instr_prog; cbn.
@@ -175,7 +175,7 @@ Module ME.
     (** Popping is one ask step, then [φ] until the head is received and returned. *)
     Lemma axr_pop_cons: forall w h ts (φ : ticll (writerE T)),
         is_active w ->
-        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R AX (φ AU ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
       intros; unfold instr_prog; cbn.

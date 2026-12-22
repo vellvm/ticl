@@ -505,7 +505,7 @@ Module HeapImp.
         entails (Mem * nat) true (CRet (fun y z => (mem, r) = y /\ w = z)) (instr_exp a mem) w ->
         is_active w ->
         entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails unit false φ (log mem') (Wait mem') ->
         entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ x := a }> mem) w.
     Proof.
@@ -527,7 +527,7 @@ Module HeapImp.
         entails (Mem * nat) true (CRet (fun y z => (mem, val) = y /\ w = z)) (instr_exp ve mem) w ->
         is_active w ->
         entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails unit false φ (log mem') (Wait mem') ->
         entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapWrite ae ve) mem) w.
     Proof.
@@ -550,7 +550,7 @@ Module HeapImp.
         entails (Mem * nat) true (CRet (fun y z => (mem, addr) = y /\ w = z)) (instr_exp ae mem) w ->
         is_active w ->
         entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails unit false φ (log mem') (Wait mem') ->
         entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapFree ae) mem) w.
     Proof.

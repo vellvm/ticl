@@ -258,7 +258,7 @@ Section CanStepLog.
       can_step (M:=ctree) (log s ;; t) w.
   Proof.
     intros.
-    apply can_step_bind_l with (log s) (Pas (Log s)); auto with ticl.
+    apply can_step_bind_l with (log s) (Wait s); auto with ticl.
     unfold log, CTree.trigger.
     apply ktrans_vis_ask; auto.
   Qed.

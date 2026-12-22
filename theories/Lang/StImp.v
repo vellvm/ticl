@@ -333,7 +333,7 @@ Module StImp.
         <( {instr_exp a ctx}, w |=R ret= {(ctx, r)} w )> ->
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
-        <( {log (add x r ctx): ctreeW Ctx B unit}, {Pas (Log (add x r ctx))} |=L ψ )> ->
+        <( {log (add x r ctx): ctreeW Ctx B unit}, {Wait (add x r ctx)} |=L ψ )> ->
         <( {instr_prog [[ x := a ]] ctx}, w |=R ψ AU ret= {(add x r ctx, tt)} {Observed (add x r ctx)} )>.
     Proof.
       unfold instr_prog, instr_exp.
@@ -354,7 +354,7 @@ Module StImp.
         <( {instr_exp a ctx}, w |=R ret= {(ctx, r)} w )> ->
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
-        <( {log (add x r ctx): ctreeW Ctx B unit}, {Pas (Log (add x r ctx))} |=L ψ )> ->
+        <( {log (add x r ctx): ctreeW Ctx B unit}, {Wait (add x r ctx)} |=L ψ )> ->
         entails (Ctx * unit) suffix φ (Ret (add x r ctx, tt): ctreeW Ctx B (Ctx * unit)) (Observed (add x r ctx)) ->
         entails (Ctx * unit) suffix (Cu Q_A ψ φ) (instr_prog [[ x := a ]] ctx) w.
     Proof.
