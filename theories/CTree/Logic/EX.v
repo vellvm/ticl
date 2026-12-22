@@ -63,7 +63,7 @@ Section BasicLemmas.
       csplit; eauto with ticl.
       exists (k y), w; split; eauto with ticl.
       apply ktrans_brS; exists y; split2; eauto with ticl.
-      now apply ticl_not_done in Hφ.
+      now apply ticl_is_live in Hφ.
   Qed.
 
   (** A visible step exposes its continuation at the same world. *)
@@ -80,7 +80,7 @@ Section BasicLemmas.
       csplit; eauto with ticl.
       exists t, w; split; eauto with ticl.
       apply ktrans_step; split2; eauto with ticl.
-      now apply ticl_not_done in Hφ.
+      now apply ticl_is_live in Hφ.
   Qed.
 
   (** A visible event first asks its question from an active world. *)
@@ -118,10 +118,10 @@ Section BasicLemmas.
   Proof.
     intros * H.
     cdestruct H.
-    assert (Hd: not_done w) by now apply ktrans_not_done in TR.
+    assert (Hd: is_live w) by now apply ktrans_is_live in TR.
     destruct Hd as [o].
     apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
-    apply ticl_not_done in H; inv H.
+    apply ticl_is_live in H; inv H.
   Qed.
 
 End BasicLemmas.

@@ -29,7 +29,7 @@ Section RetLemmas.
       forall (A C : Type) (a : A) (c : C) (φ : ticll E) w,
         <( {Ret a: ctree E B A}, w |=L φ )> -> <( {Ret c: ctree E B C}, w |=L φ )>) by
       (intros A C a c φ w H;
-       assert (Hd : not_done w) by (now apply ticl_not_done in H);
+       assert (Hd : is_live w) by (now apply ticl_is_live in H);
        assert (Hs : can_step (Ret c: ctree E B C) w) by (now apply can_step_ret);
        generalize dependent w; revert a c; induction φ as [p | q φ1 IHφ1 φ2 IHφ2 | q φ1 IHφ1 φ2 IHφ2 | q φ IHφ | φ1 IHφ1 φ2 IHφ2 | φ1 IHφ1 φ2 IHφ2] using ticll_ind; intros;
        [ cdestruct H; csplit; auto with ticl

@@ -430,7 +430,7 @@ Module HeapImp.
         with a native pre-return postcondition. Generic in [E]/[h] so its universes
         stay flexible. *)
     Lemma axr_state_ret_eq{E Σ W X} (h: E ~> stateT Σ (ctreeW W B)): forall (x: X) σ (w: WorldW W),
-        not_done w ->
+        is_live w ->
         <( {interp_state h (Ret x: ctree E B X) σ}, w |=R ret= {(σ, x)} w )>.
     Proof.
       intros.
@@ -442,7 +442,7 @@ Module HeapImp.
     Lemma axr_ccomp_lt: forall x (c: string) b mem w (v: nat),
         lookup c (store mem) = Some v ->
         b = Nat.ltb x v ->
-        not_done w ->
+        is_live w ->
         <( {instr_comp <b{ x <? c }> mem}, {w} |=R ret= {(mem, b)} {w} )>.
     Proof.
       intros; subst b.
@@ -461,7 +461,7 @@ Module HeapImp.
         v = v' ->
         mem = mem' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp v mem}, w |=R ret= {(mem', v')} w' )>.
     Proof.
       intros; subst.
@@ -475,7 +475,7 @@ Module HeapImp.
         v2 = v0 + v1 ->
         mem = mem' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp <e{ c + v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
     Proof.
       intros; subst.
@@ -493,7 +493,7 @@ Module HeapImp.
         v2 = v0 - v1 ->
         mem = mem' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp <e{ c - v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
     Proof.
       intros; subst.
@@ -635,10 +635,10 @@ Module HeapImp.
       apply (au_state_iter_next_eq _ _ (b:=b)) with tt w' mem'; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
-        + cbn; apply ticl_not_done in H1.
+        + cbn; apply ticl_is_live in H1.
           eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
           cleft; apply axr_state_ret_eq; eauto with ticl.
-      - apply ticl_not_done in H1; eauto with ticl.
+      - apply ticl_is_live in H1; eauto with ticl.
     Qed.
 
     (** The loop terminates if [c] evaluates to [false] *)
@@ -653,7 +653,7 @@ Module HeapImp.
       eapply (u_bind_r_eq (b:=b) Q_A).
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
-        + apply ticl_not_done in H0.
+        + apply ticl_is_live in H0.
           cleft; apply axr_state_ret_eq; eauto with ticl.
       - cleft; eauto with ticl.
     Qed.

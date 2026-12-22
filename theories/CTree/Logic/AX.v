@@ -57,12 +57,12 @@ Section BasicLemmas.
   Proof.
     split; intros.
     - cdestruct H.
-      assert(Hd: not_done w) by now apply can_step_not_done in Hs.
+      assert(Hd: is_live w) by now apply can_step_is_live in Hs.
       split; [eauto with ticl|].
       intros y'.
       apply H, ktrans_brS; exists y'; eauto with ticl.
     - destruct H; csplit; eauto with ticl.
-      + apply (can_step_brS c k y); apply ticl_not_done in H; eauto with ticl.
+      + apply (can_step_brS c k y); apply ticl_is_live in H; eauto with ticl.
       + intros t' w' TR.
         apply ktrans_brS in TR as (y' & Heq & -> & Hd).
         rewrite Heq; apply H0.
@@ -76,11 +76,11 @@ Section BasicLemmas.
   Proof.
     split; intros.
     - cdestruct H.
-      assert(Hd: not_done w) by now apply can_step_not_done in Hs.
+      assert(Hd: is_live w) by now apply can_step_is_live in Hs.
       split; [eauto with ticl|].
       apply H, ktrans_step; eauto with ticl.
     - destruct H; csplit; eauto with ticl.
-      + apply can_step_step; apply ticl_not_done in H; eauto with ticl.
+      + apply can_step_step; apply ticl_is_live in H; eauto with ticl.
       + intros t' w' TR.
         apply ktrans_step in TR as (Heq & -> & Hd).
         now rewrite Heq.
@@ -126,10 +126,10 @@ Section BasicLemmas.
     cdestruct H.
     destruct Hs as (t' & w' & TR).
     specialize (H _ _ TR).
-    assert (Hd: not_done w) by now apply ktrans_not_done in TR.
+    assert (Hd: is_live w) by now apply ktrans_is_live in TR.
     destruct Hd as [o].
     apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
-    apply ticl_not_done in H; inv H.
+    apply ticl_is_live in H; inv H.
   Qed.
 
 End BasicLemmas.

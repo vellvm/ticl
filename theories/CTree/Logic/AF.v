@@ -47,7 +47,7 @@ Section BasicLemmas.
     - now cleft.
     - cright; csplit; cdestruct H; auto with ticl.
       intros t' w' TR.
-      apply ticl_not_done in Hp.
+      apply ticl_is_live in Hp.
       specialize (H _ _ TR).
       destruct Hp as [o].
       apply ktrans_done in TR as (-> & ?).
@@ -57,7 +57,7 @@ Section BasicLemmas.
     - cdestruct H.
       cright; csplit; auto with ticl.
       intros t' w' TR.
-      apply ticl_not_done in Hp.
+      apply ticl_is_live in Hp.
       specialize (H _ _ TR).
       destruct Hp as [o].
       apply ktrans_done in TR as (-> & ?).
@@ -135,7 +135,7 @@ Section BasicLemmas.
       w (psi: ticl_at E X b),
       is_active w ->
       entails X b psi (Vis e k) w \/
-         (not_done w /\
+         (is_live w /\
            entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e)) <->
       entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) w.
   Proof.
@@ -148,7 +148,7 @@ Section BasicLemmas.
   Lemma af_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (_: Y) (psi: ticl_at E X b),
       entails X b psi (Vis e k) (Pas e) \/
-         (not_done (Pas e) /\ forall (v: Y),
+         (is_live (Pas e) /\ forall (v: Y),
            entails X b (Cu Q_A (CNow (fun _ => True)) psi) (k v) (Act e v)) <->
       entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e).
   Proof.

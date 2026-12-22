@@ -68,7 +68,7 @@ Section BasicLemmas.
     - destruct H as (Hφ & y & H).
       csplit; eauto with ticl.
       exists (k y), w; split; eauto with ticl.
-      apply ticl_not_done in Hφ.
+      apply ticl_is_live in Hφ.
       apply ktrans_brS.
       exists y; eauto with ticl.
     - cdestruct H.
@@ -89,7 +89,7 @@ Section BasicLemmas.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
       exists t, w; split; eauto with ticl.
-      apply ticl_not_done in Hφ.
+      apply ticl_is_live in Hφ.
       apply ktrans_step; eauto with ticl.
     - cdestruct H.
       apply ktrans_step in TR as (Heqt & -> & ?).
@@ -138,7 +138,7 @@ Section BasicLemmas.
   Proof.
     intros * H.
     cdestruct H.
-    assert(Hd: not_done w) by now apply ticl_not_done in Hp.
+    assert(Hd: is_live w) by now apply ticl_is_live in Hp.
     destruct Hd as [o].
     apply ktrans_done in TR as (-> & Heqt).
     rewrite Heqt in H.

@@ -49,11 +49,11 @@ Section CanStepCtrees.
 
   (** A visible branch can always step, if world [w] is not done. *)
   Lemma can_step_brS{X Y}: forall (c: B Y) (k: Y -> ctree E B X) (y: Y) w,
-      can_step (BrS c k) w <-> not_done w.
+      can_step (BrS c k) w <-> is_live w.
   Proof.
     split; intros.
     - destruct H as (t' & w' & TR).
-      eapply ktrans_not_done; eauto.
+      eapply ktrans_is_live; eauto.
     - exists (k y), w.
       apply ktrans_brS; exists y; auto.
   Qed.
@@ -61,11 +61,11 @@ Section CanStepCtrees.
 
   (** A visible step can always step, if world [w] is not done. *)
   Lemma can_step_step{X}: forall (t: ctree E B X) w,
-      can_step (Step t) w <-> not_done w.
+      can_step (Step t) w <-> is_live w.
   Proof.
     split; intros.
     - destruct H as (t' & w' & TR).
-      eapply ktrans_not_done; eauto.
+      eapply ktrans_is_live; eauto.
     - exists t, w.
       apply ktrans_step; auto.
   Qed.
@@ -106,7 +106,7 @@ Section CanStepCtrees.
 
   (** A return can always step, if world [w] is not done. *)
   Lemma can_step_ret{X}: forall w (x: X),
-    not_done w ->
+    is_live w ->
     can_step (Ret x: ctree E B X) w.
   Proof.
     intros; destruct H as [o].
@@ -126,7 +126,7 @@ Section CanStepCtrees.
   (** A bind can always step, if the left-hand side can step or the right-hand side can step. *)
   Lemma can_step_bind{X Y}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w,
       can_step (x <- t ;; k x) w <->        
-        (exists t' w', |t, w| ↦ |t', w'| /\ not_done w')
+        (exists t' w', |t, w| ↦ |t', w'| /\ is_live w')
         \/ (exists y w', |t, w| ↦ |Stuck, w'|
                    /\ done_eq y w'
                    /\ can_step (k y) w).
@@ -150,7 +150,7 @@ Section CanStepCtrees.
   (** A bind can always step, if the left-hand side can step. *)
   Lemma can_step_bind_l{X Y}: forall (t t': ctree E B Y) (k: Y -> ctree E B X) w w',
       |t, w| ↦ |t', w'| ->
-      not_done w' ->
+      is_live w' ->
       can_step (x <- t ;; k x) w.
   Proof.
     intros.
@@ -185,7 +185,7 @@ Section CanStepCtrees.
         [left; do 2 eexists; split; [exact TR' | auto with ticl] ..|].
       exfalso; destruct Hdo as [o].
       specialize (Htr _ _ TR') as Hs.
-      assert (Hnd: not_done (Done o x)) by (eapply (ticl_not_done Y true t' _ (Cu Q_A _ (CRet R))); apply ticl_au; exact Hs); inv Hnd.
+      assert (Hnd: is_live (Done o x)) by (eapply (ticl_is_live Y true t' _ (Cu Q_A _ (CRet R))); apply ticl_au; exact Hs); inv Hnd.
   Qed.
   Hint Resolve can_step_bind_r: ticl.
 
@@ -193,7 +193,7 @@ Section CanStepCtrees.
   Lemma can_step_iter{I X}: forall (k: I -> ctree E B (I+X))
                               (i: I) t' w w',
       |k i, w| ↦ |t', w'| ->
-      not_done w' ->
+      is_live w' ->
       can_step (CTree.iter k i) w.
   Proof.
     intros k i t' w w' TR Hd.
@@ -210,7 +210,7 @@ Section CanStepInterp.
   (** A stateful bind can always step, if the left-hand side can step. *)
   Lemma can_step_state_bind_l{X Y}: forall (k: X -> ctree E B Y) (s: S) (t: ctree E B X) t' w w',
       |interp_state h t s, w| ↦ |t', w'| ->
-      not_done w' ->
+      is_live w' ->
       can_step (interp_state h (x <- t ;; k x) s) w.
   Proof.
     intros k i t t' w w' TR Hd. 
@@ -233,7 +233,7 @@ Section CanStepInterp.
   (** A stateful iteration can always step, if its continuation can step. *)
   Lemma can_step_state_iter{I X}: forall (k: I -> ctree E B (I+X)) (i: I) t' w w',
       |interp_state h (k i) s, w| ↦ |t', w'| ->
-      not_done w' ->
+      is_live w' ->
       can_step (interp_state h (CTree.iter k i) s) w.
   Proof.
     intros k i t' w w' TR Hd.
@@ -293,10 +293,10 @@ Section CTreeRet.
       l = val x /\ Seq s (α Stuck).
   Proof.
     intros * Ha Htr TR.
-    destruct (is_active_not_done _ Ha) as [o].
+    destruct (is_active_is_live _ Ha) as [o].
     destruct l as [| Y e | Y e v | y].
     - exfalso; pose proof (trans_τ_inv TR) as (u & Hu); rewrite Hu in TR.
-      specialize (Htr u _ (ktrans_tau _ _ _ (NotDone o) TR)); inv Htr.
+      specialize (Htr u _ (ktrans_tau _ _ _ (IsLive o) TR)); inv Htr.
     - exfalso; pose proof (trans_ask_inv TR) as (g & Hg); rewrite Hg in TR.
       specialize (Htr (Vis e g) (Pas e) ltac:(eapply ktrans_ask; eauto; reflexivity)); inv Htr.
     - exfalso; eapply trans_rcv_active_inv, TR.
@@ -355,7 +355,7 @@ Section CTreeRet.
 
   (** [Ret x] itself satisfies [ret R] in every not-done world. *)
   Lemma ret_ret: forall (x: X) w (R: X -> World E -> Prop),
-      not_done w ->
+      is_live w ->
       R x w ->
       <( {Ret x : ctree E B X}, w |=R ret R )>.
   Proof.
@@ -376,7 +376,7 @@ Section CTreeRet.
 
   (** A hidden branch whose every branch returns exactly [x] returns [x]. *)
   Lemma ret_br: forall {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) w (x: X) (R: X -> World E -> Prop),
-      not_done w ->
+      is_live w ->
       R x w ->
       (forall y, <( {k y}, w |=R ret= x w )>) ->
       <( {Br c k}, w |=R ret R )>.

@@ -42,11 +42,11 @@ Section SyntacticEntailment.
       syntails X b (Guard t) w φ
   | SynNow: forall {X} w φ t,
       φ w ->
-      not_done w ->
+      is_live w ->
       syntails X false t w <( now φ )>
   | SynRet: forall {X} w (R: rel X (World E)) (x: X),
       R x w ->
-      not_done w ->
+      is_live w ->
       syntails X true (Ret x) w <( ret R )>
   | SynAnd: forall {X b} t w (φ ψ: ticl_at E X b),
       syntails X b t w φ ->
@@ -102,16 +102,16 @@ Section SyntacticEntailment.
       syntails X b (x <- t ;; k x) w <( φ AU ψ )>
   | SynAuIterPrefix: forall {X} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ ψ: ticll E),
       well_founded Rv ->
-      not_done w ->
+      is_live w ->
       Ri i w ->
       (forall (i: I) w,
-          not_done w ->
+          is_live w ->
           Ri i w ->
           entails (I + X) false <( φ AU ψ )> (k i) (w) \/
             entails (I + X) true <( φ AU ret
                         {fun (lr: I + X) (w': World E) =>
                            exists i', lr = inl i'
-                                 /\ not_done w'
+                                 /\ is_live w'
                                  /\ Ri i' w'
                                  /\ Rv (i', w') (i, w)} )> (k i) (w)) ->
       syntails X false (iter k i) w <( φ AU ψ )>
@@ -168,30 +168,30 @@ Section SyntacticEntailment.
       syntails X b (x <- t ;; k x) w <( φ EU ψ )>
   | SynEuIterPrefix: forall {X} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ ψ: ticll E),
       well_founded Rv ->
-      not_done w ->
+      is_live w ->
       Ri i w ->
       (forall (i: I) w,
-          not_done w ->
+          is_live w ->
           Ri i w ->
           entails (I + X) false <( φ EU ψ )> (k i) (w) \/
             entails (I + X) true <( φ EU ret
                         {fun (lr: I + X) (w': World E) =>
                            exists i', lr = inl i'
-                                 /\ not_done w'
+                                 /\ is_live w'
                                  /\ Ri i' w'
                                  /\ Rv (i', w') (i, w)} )> (k i) (w)) ->
       syntails X false (iter k i) w <( φ EU ψ )>
   | SynEuIter: forall {X b} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E) (ψ: ticl_at E X b),
       well_founded Rv ->
       Ri i w ->
-      not_done w ->
+      is_live w ->
       (forall (i: I) w,
           Ri i w ->
-          not_done w ->
+          is_live w ->
           entails (I + X) true <( φ EU ret
                       {fun (lr: I + X) (w': World E) =>
                          match lr with
-                         | inl i' => not_done w' /\ Ri i' w' /\ Rv (i', w') (i, w)
+                         | inl i' => is_live w' /\ Ri i' w' /\ Rv (i', w') (i, w)
                          | inr r => entails X b ψ (Ret r : ctree E B X) w'
                          end} )> (k i) (w)) ->
       syntails X b (iter k i) w <( φ EU ψ )>
@@ -362,12 +362,12 @@ Section SyntacticEntailment.
     - apply (eu_vis_rcv (b:=b) e k); right; split; eauto with ticl.
     - eapply (u_bind_r (b:=b) Q_E) with (R:=R); eauto with ticl.
     - eapply (u_iter_prefix Q_E Ri Rv); eauto with ticl.
-    - eapply (u_iter (b:=b) Q_E (fun i w => not_done w /\ Ri i w) Rv).
+    - eapply (u_iter (b:=b) Q_E (fun i w => is_live w /\ Ri i w) Rv).
       + assumption.
       + split; assumption.
       + intros s z [Hd Hi].
         match goal with
-        | Hbody : forall i w, Ri i w -> not_done w -> _ |- _ =>
+        | Hbody : forall i w, Ri i w -> is_live w -> _ |- _ =>
             pose proof (Hbody s z Hi Hd) as Hb
         end.
         unshelve refine (impl_ticl_until Q_E Q_E eq_refl φ φ

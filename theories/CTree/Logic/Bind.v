@@ -36,7 +36,7 @@ Lemma qnext_vis_ask_iff {E B X Y} q (e : E Y)
     (k : Y -> ctree E B X)
     (P Q : ctree E B X -> World E -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   is_active w ->
   qnext q P Q (Vis e k) w <-> P (Vis e k) w /\ Q (Vis e k) (Pas e).
@@ -60,7 +60,7 @@ Lemma qnext_vis_rcv_iff {E B X Y} q (e : E Y)
     (k : Y -> ctree E B X) (y0 : Y)
     (P Q : ctree E B X -> World E -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) :
   qnext q P Q (Vis e k) (Pas e) <->
   P (Vis e k) (Pas e) /\
@@ -88,7 +88,7 @@ Lemma qnext_brS_iff {E B X Y} q (c : B Y)
     (k : Y -> ctree E B X) (y0 : Y)
     (P Q : ctree E B X -> World E -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   qnext q P Q (BrS c k) w <->
   P (BrS c k) w /\
@@ -116,7 +116,7 @@ Qed.
 Lemma qnext_log_ask_iff {W B X} q (o : W) (t : ctreeW W B X)
     (P Q : ctreeW W B X -> World (writerE W) -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   is_active w ->
   qnext q P Q (log o;; t) w <->
@@ -130,7 +130,7 @@ Qed.
 Lemma qnext_log_rcv_iff {W B X} q (o : W) (t : ctreeW W B X)
     (P Q : ctreeW W B X -> World (writerE W) -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) :
   qnext q P Q (log o;; t) (Pas (Log o)) <->
   P (log o;; t) (Pas (Log o)) /\ Q t (Act (Log o) tt).
@@ -150,7 +150,7 @@ Qed.
 Lemma qnext_step_iff {E B X} q (t : ctree E B X)
     (P Q : ctree E B X -> World E -> Prop)
     (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
-    (HP_live : forall t w, P t w -> not_done w)
+    (HP_live : forall t w, P t w -> is_live w)
     (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   qnext q P Q (Step t) w <-> P (Step t) w /\ Q t w.
 Proof.
@@ -221,7 +221,7 @@ Section BindLemmas.
           specialize (Hau _ _ TR').
           change (auc (entails Y false φ1) (entails Y false φ2) ?t ?w)
             with <( t, w |=L φ1 AU φ2 )> in Hau.
-          now eapply ticl_not_done in Hau. 
+          now eapply ticl_is_live in Hau. 
         * (* AN AF *)
           intros t_ w' TR_.
           apply ktrans_bind_inv in TR_ as
@@ -230,7 +230,7 @@ Section BindLemmas.
           -- specialize (Hau _ _ TR').
              apply HInd; auto with ticl.
           -- specialize (HInd _ _ TR').
-             apply ticl_not_done in HInd; inv Hr; inv HInd.
+             apply ticl_is_live in HInd; inv Hr; inv HInd.
     - (* EU *)      
       cinduction H; intros; subst.
       + (* MatchE *) cleft; auto with ticl.
@@ -238,25 +238,25 @@ Section BindLemmas.
         cright; csplit; auto with ticl.
         exists (x <- t0 ;; k x), w0; split.
         * apply ktrans_bind_l; auto with ticl.
-          now apply ticl_not_done in HInd. 
+          now apply ticl_is_live in HInd. 
         * apply HInd.
     - (* AN *)
       cdestruct H; csplit; auto with ticl.
       + (* can_step *) destruct Hs as (t' & w' & TR).
         apply can_step_bind_l with t' w'; auto with ticl.
-        eapply ticl_not_done, (H _ _ TR).
+        eapply ticl_is_live, (H _ _ TR).
       + (* forall *) intros t' w' TR.
         apply ktrans_bind_inv in TR as
             [(t_ & TR' & Hd & ->) |
               (x & w_ & TR' & Hr & TRk)].
         * apply IHφ2, H; auto with ticl.
         * specialize (H _ _ TR').
-          inv Hr; apply ticl_not_done in H; inv H.
+          inv Hr; apply ticl_is_live in H; inv H.
     - (* EN *)
       cdestruct H; csplit; auto with ticl.
       exists (x <- t0;; k x), w0; split; auto with ticl.
       apply ktrans_bind_l; auto with ticl.
-      now apply ticl_not_done in H.
+      now apply ticl_is_live in H.
     - (* AG *)
       generalize dependent t.
       revert w.
@@ -266,7 +266,7 @@ Section BindLemmas.
       + cdestruct H.
         destruct Hs as (t' & w' & TR).
         apply can_step_bind_l with t' w'; auto with ticl.
-        eapply ticl_not_done, (H _ _ TR).
+        eapply ticl_is_live, (H _ _ TR).
       + intros t' w' TR.
         cdestruct H.
         apply ktrans_bind_inv in TR as
@@ -274,7 +274,7 @@ Section BindLemmas.
               (x & w_ & TR' & Hr & TRk)].
         * apply CIH; auto with ticl.
         * specialize (H _ _ TR').
-          inv Hr; apply ticl_not_done in H; inv H.
+          inv Hr; apply ticl_is_live in H; inv H.
     - (* EG *)
       generalize dependent t.
       revert w.
@@ -285,7 +285,7 @@ Section BindLemmas.
         exists (x <- t0;; k x), w0.
         split; auto with ticl.
         apply ktrans_bind_l; auto with ticl.
-        eapply ticl_not_done, H.
+        eapply ticl_is_live, H.
     - (* AND *)
       cdestruct H; csplit; auto with ticl.
     - (* OR *)
@@ -322,12 +322,12 @@ Section BindLemmas.
     intros * H Hk; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_an.
     split; [now apply ticll_bind_l | split].
     - destruct Hs as (u & z & TR); eapply can_step_bind_l; [exact TR |].
-      eapply ticl_not_done; apply Hnext; exact TR.
+      eapply ticl_is_live; apply Hnext; exact TR.
     - intros u z TR; apply ktrans_bind_inv in TR as
         [(v & TR & Hd & ->) | (x & wr & TR & Hd & TRk)].
       + specialize (Hnext _ _ TR); apply ret_same_step in Hnext as (x & HR & Hss).
         eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
-      + specialize (Hnext _ _ TR); apply ticl_not_done in Hnext; inv Hd; inv Hnext.
+      + specialize (Hnext _ _ TR); apply ticl_is_live in Hnext; inv Hd; inv Hnext.
   Qed.
 
   Theorem u_bind_r {X Y} {b : bool} (q : ticlq) :
@@ -339,8 +339,8 @@ Section BindLemmas.
   Proof.
     intros * H Hk; destruct q.
     - assert (ND : forall (u : ctree E B Y) z,
-        auc (entails Y false phi) (entails Y true (CRet R)) u z -> not_done z).
-      { intros u z Hu; eapply (ticl_not_done Y true u z (Cu Q_A phi (CRet R))).
+        auc (entails Y false phi) (entails Y true (CRet R)) u z -> is_live z).
+      { intros u z Hu; eapply (ticl_is_live Y true u z (Cu Q_A phi (CRet R))).
         now apply ticl_au. }
       apply ticl_au in H; apply ticl_au; induction H.
       + apply ret_same_step in H as (x & HR & Hss).
@@ -354,8 +354,8 @@ Section BindLemmas.
           -- apply IH; exact TR.
           -- pose proof (ND _ _ (Hnext _ _ TR)) as Hnd; inv Hd; inv Hnd.
     - assert (ND : forall (u : ctree E B Y) z,
-        euc (entails Y false phi) (entails Y true (CRet R)) u z -> not_done z).
-      { intros u z Hu; eapply (ticl_not_done Y true u z (Cu Q_E phi (CRet R))).
+        euc (entails Y false phi) (entails Y true (CRet R)) u z -> is_live z).
+      { intros u z Hu; eapply (ticl_is_live Y true u z (Cu Q_E phi (CRet R))).
         now apply ticl_eu. }
       apply ticl_eu in H; apply ticl_eu; induction H.
       + apply ret_same_step in H as (x & HR & Hss).
@@ -386,11 +386,11 @@ Section BindLemmas.
     intros * H Hk; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_an.
     split; [now apply ticll_bind_l | split].
     - destruct Hs as (u & z & TR); eapply can_step_bind_l; [exact TR |].
-      eapply ticl_not_done; apply Hnext; exact TR.
+      eapply ticl_is_live; apply Hnext; exact TR.
     - intros u z TR; apply ktrans_bind_inv in TR as
         [(v & TR & Hd & ->) | (x & wr & TR & Hd & TRk)].
       + eapply (u_bind_r Q_A); [apply Hnext; exact TR | exact Hk].
-      + specialize (Hnext _ _ TR); apply ticl_not_done in Hnext; inv Hd; inv Hnext.
+      + specialize (Hnext _ _ TR); apply ticl_is_live in Hnext; inv Hd; inv Hnext.
   Qed.
 
   (** A fixed terminal result on every successor is exactly native return. *)
@@ -409,7 +409,7 @@ Section BindLemmas.
         now apply ktrans_to_done_inv in TR as (_ & ->). }
       subst wr.
       apply ticl_ret; exists r; split; [split; reflexivity |].
-      split; [now apply ticl_not_done in Htop |].
+      split; [now apply ticl_is_live in Htop |].
       split; [exact Hs |].
       intros t' wd TR; apply done_of_eq; now apply (Htr t' wd).
     - apply ret_done_next.
@@ -449,7 +449,7 @@ Section BindLemmas.
           apply can_step_bind_l with t' w'; auto with ticl.
           specialize (Hau0 _ _ TR) as Hinv.
           apply (proj2 (ticl_au X true _ _ φ (CRet Post))) in Hinv.
-          now apply ticl_not_done in Hinv.
+          now apply ticl_is_live in Hinv.
         * intros k_ w_ TRk.
           apply ktrans_bind_inv in TRk as
               [(t0' & TR0 & Hd_ & Heq) | (x & w0 & TRt0 & Hd & TRk)].
@@ -459,7 +459,7 @@ Section BindLemmas.
           -- (* [t0] returned: contradiction with [ret] in a done world *)
              specialize (Hau0 _ _ TRt0) as Hinv.
              apply (proj2 (ticl_au X true _ _ φ (CRet Post))) in Hinv.
-             apply ticl_not_done in Hinv; inv Hd; inv Hinv.
+             apply ticl_is_live in Hinv; inv Hd; inv Hinv.
   Qed.
 
   (** Variant of [ag_bind_chain] where [φ] is only required of the sequenced
@@ -482,10 +482,10 @@ Section BindLemmas.
     - (* step *)
       intros R' IH t w Hau Hk.
       assert (ND: forall u z, auc (fun u z => <( {x <- u ;; k x}, z |=L φ )>)
-                              (entails X true (CRet Post)) u z -> not_done z).
+                              (entails X true (CRet Post)) u z -> is_live z).
       { intros u z Hu; destruct Hu as [? ? Hr | ? ? (Hp & _)].
-        - now apply ticl_not_done in Hr.
-        - now apply ticl_not_done in Hp. }
+        - now apply ticl_is_live in Hr.
+        - now apply ticl_is_live in Hp. }
       destruct Hau as [? ? Hp | ? ? (Hp & Hs & Hnext)].
       + (* MatchA: ret Post *)
         apply ret_same_step in Hp as (x & HPost & Hss).
@@ -547,7 +547,7 @@ Section BindLemmas.
           -- apply ktrans_bind_l; auto with ticl.
              destruct Heu0 as [? ? Hret | ? ? (Hφ & _)].
              ++ cdestruct Hret; auto with ticl.
-             ++ now apply ticl_not_done in Hφ.
+             ++ now apply ticl_is_live in Hφ.
           -- apply IH; [apply ticl_eu; apply Heu0 |].
              intros; apply (b_chain R'); now apply Hk.
   Qed.

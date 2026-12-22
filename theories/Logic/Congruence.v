@@ -416,7 +416,7 @@ Section TicllEquations.
     split; intros t w Hp.
     - now destruct Hp.
     - split; auto.
-      now apply ticl_not_done in Hp.
+      now apply ticl_is_live in Hp.
   Qed.
 
   (** [p /\ ⊤] is the identity of [/\] *)
@@ -426,7 +426,7 @@ Section TicllEquations.
     split; intros t w Hp.
     - now destruct Hp.
     - split; auto.
-      now apply ticl_not_done in Hp.
+      now apply ticl_is_live in Hp.
   Qed.
 
   (** [⊥ \/ p] is the identity of [\/] *)

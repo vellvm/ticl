@@ -130,7 +130,7 @@ Module ME.
     (** We lift the structural Ticl lemmas to the level of MeQ programs. *)
     (** Pop lemmas *)
     Lemma axr_pop_nil: forall w,
-        not_done w ->
+        is_live w ->
         <( {instr_prog CPop nil}, w |=R ret= {(nil, None)} w )>.
     Proof.
       intros; unfold instr_prog; cbn.
@@ -190,7 +190,7 @@ Module ME.
     Qed.
 
     Lemma axr_push: forall w x q,
-        not_done w ->
+        is_live w ->
         <( {instr_prog (CPush x) q}, w |=R ret= {(q ++ [x], tt)} w )>.
     Proof.
       intros; unfold instr_prog; cbn.
@@ -202,7 +202,7 @@ Module ME.
     (** Ret lemmas *)
     Lemma axr_qprog_ret{X}: forall (x: X) w q R,
         R (q, x) w ->
-        not_done w ->
+        is_live w ->
         <( {instr_prog (CRet x) q}, w |=R ret R )>.
     Proof.
       unfold instr_prog; cbn; intros.
@@ -267,12 +267,12 @@ Module ME.
     (** Termination lemma, uses [au_state_iter_nat] from [State.v] *)
     Theorem aur_qprog_termination {X}(b: CProg (option X)) q (Ri: rel Q (WorldW T)) w (f: Q -> nat) (φ : ticll (writerE T)) (ψ : ticlr (writerE T) (Q * unit)):
       Ri q w ->
-      not_done w ->
+      is_live w ->
       (forall q w,
           Ri q w ->
-          not_done w ->
+          is_live w ->
           exists (opt: option X) q' w',
-            not_done w' /\
+            is_live w' /\
             <( {instr_prog b q}, w |=R φ AU ret={(q',opt)} w' )> /\
               match opt with
               | Some _ => Ri q' w' /\ f q' < f q
@@ -285,7 +285,7 @@ Module ME.
       eapply au_state_iter_nat with
         (Ri:=fun 'tt (q : Q) (w : WorldW T) =>
                exists (opt: option X) (q' : Q) (w' : WorldW T),
-                 not_done w' /\
+                 is_live w' /\
                  entails (Q * option X) true <( φ AU ret={(q',opt)} w' )> (interp_state h_queueE (cdenote_prog b) q) w /\
                    match opt with
                    | Some _ => Ri q' w' /\ f q' < f q
@@ -304,11 +304,11 @@ Module ME.
     (** Eventually lemma, uses [au_state_iter_prefix_nat] from [State.v] *)
     Theorem aul_qprog_eventually {X} (b: CProg (option X)) q (Ri: rel Q (WorldW T)) w (f: Q -> nat) (φ ψ : ticll (writerE T)):
       Ri q w ->
-      not_done w ->
+      is_live w ->
       (forall q w,
           Ri q w ->
-          not_done w ->
-          <( {instr_prog b q}, w |=R φ AU ret {fun '(q', opt) w' => exists x, opt = Some x /\ not_done w' /\ Ri q' w' /\ f q' < f q} )> \/
+          is_live w ->
+          <( {instr_prog b q}, w |=R φ AU ret {fun '(q', opt) w' => exists x, opt = Some x /\ is_live w' /\ Ri q' w' /\ f q' < f q} )> \/
           <( {instr_prog b q}, w |=L φ AU ψ )>) ->
       <( {instr_prog (CUntilNone b) q}, w |=L φ AU ψ )>.
     Proof.
@@ -316,7 +316,7 @@ Module ME.
       eapply au_state_iter_prefix_nat with
         (Ri:=fun 'tt (q : Q) (w : WorldW T) =>
                entails (Q * option X) true
-                 <( φ AU ret {fun '(q', opt) w' => exists x, opt = Some x /\ not_done w' /\ Ri q' w' /\ f q' < f q} )>
+                 <( φ AU ret {fun '(q', opt) w' => exists x, opt = Some x /\ is_live w' /\ Ri q' w' /\ f q' < f q} )>
                  (interp_state h_queueE (cdenote_prog b) q) w \/
                entails (Q * option X) false <( φ AU ψ )> (interp_state h_queueE (cdenote_prog b) q) w)
         (f:= fun _ q _ => f q); eauto with ticl.
@@ -336,12 +336,12 @@ Module ME.
     (** Invariance lemma, uses [ag_state_iter] from [State.v] *)
     Lemma ag_qprog_invariance: forall (b: CProg (option unit)) R q w (φ : ticll (writerE T)),
         R q w ->
-        not_done w ->
+        is_live w ->
         (forall q w,
             R q w ->
-            not_done w ->
+            is_live w ->
             <( {instr_prog (CUntilNone b) q}, w |=L φ )> /\
-            <( {instr_prog b q}, w |=R AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>) ->
+            <( {instr_prog b q}, w |=R AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>) ->
         <( {instr_prog (CUntilNone b) q}, w |=L AG φ )>.
     Proof.
       unfold instr_prog; cbn.
@@ -350,7 +350,7 @@ Module ME.
         (R:=fun 'tt (q : Q) (w : WorldW T) =>
               entails (Q * unit) false φ (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
               entails (Q * option unit) true
-                <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>
+                <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
       - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
         ticl_normalize.
@@ -363,12 +363,12 @@ Module ME.
     (** [AG AF ψ] invariance lemma, uses [ag_af_state_iter] from [State.v] *)
     Lemma agaf_qprog_invariance: forall (b: CProg (option unit)) R q w (ψ : ticll (writerE T)),
         R q w ->
-        not_done w ->
+        is_live w ->
         (forall q w,
             R q w ->
-            not_done w ->
+            is_live w ->
             <( {instr_prog (CUntilNone b) q}, w |=L AF ψ )> /\
-            <( {instr_prog b q}, w |=R AX (AF ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>) ->
+            <( {instr_prog b q}, w |=R AX (AF ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>) ->
         <( {instr_prog (CUntilNone b) q}, w |=L AG AF ψ )>.
     Proof.
       unfold instr_prog; cbn.
@@ -377,7 +377,7 @@ Module ME.
         (R:=fun 'tt (q : Q) (w : WorldW T) =>
               entails (Q * unit) false <( AF ψ )> (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
               entails (Q * option unit) true
-                <( AX (AF ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>
+                <( AX (AF ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
       - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
         ticl_normalize.

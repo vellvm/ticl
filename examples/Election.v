@@ -83,7 +83,7 @@ Module ElectionDefs(C: Cyclic).
   Qed.
 
   Lemma aur_send: forall (x: Id) (ms: Mails) (m: msg) w,
-    not_done w ->
+    is_live w ->
      <( {interp_state h_netE (send x m) ms}, w |=R
          AF (ret= {(ms @ (next x) := m, tt)} w) )>.
   Proof.

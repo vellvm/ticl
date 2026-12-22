@@ -275,17 +275,17 @@ Section IterLemmas.
       (Rv: relation (I * World E)) (i: I) w
       (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     R i w ->
-    (forall i w, not_done w -> Ri i w ->
+    (forall i w, is_live w -> Ri i w ->
       entails X b (Cu q phi psi) (iter k i) w) ->
-    (forall i w, not_done w -> R i w ->
+    (forall i w, is_live w -> R i w ->
       entails (I + X) true
         (Cu q phi (CRet (fun lr w' => exists i', lr = inl i' /\
-          not_done w' /\ Ri i' w'))) (k i) w \/
+          is_live w' /\ Ri i' w'))) (k i) w \/
       entails (I + X) true
         (Cu q phi (CRet (fun lr w' => exists i', lr = inl i' /\
-          not_done w' /\ R i' w' /\ Rv (i', w') (i, w)))) (k i) w) ->
+          is_live w' /\ R i' w' /\ Rv (i', w') (i, w)))) (k i) w) ->
     entails X b (Cu q phi psi) (iter k i) w.
   Proof.
     intros WfR.
@@ -297,11 +297,11 @@ Section IterLemmas.
     intros i w Heq Hd HR Hregion Hbody.
     inversion Heq; subst i w.
     destruct (Hbody s z Hd HR) as [Htransfer | Hrecur].
-    - eapply (u_iter_next (b:=b) q) with (R:=fun i w => not_done w /\ Ri i w).
+    - eapply (u_iter_next (b:=b) q) with (R:=fun i w => is_live w /\ Ri i w).
       + exact Htransfer.
       + intros j w' [Hd' Hj]; now apply Hregion.
     - eapply (u_iter_next (b:=b) q) with
-        (R:=fun j w' => not_done w' /\ R j w' /\ Rv (j, w') (s, z)).
+        (R:=fun j w' => is_live w' /\ R j w' /\ Rv (j, w') (s, z)).
       + exact Hrecur.
       + intros j w' (Hd' & Hj & Hv).
         eapply (IH (j, w') Hv j w' eq_refl); eauto.
@@ -314,15 +314,15 @@ Section IterLemmas.
   Lemma u_iter_prefix {X I} (q: ticlq) R (Rv: relation (I * World E))
     (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     R i w ->
     (forall (i: I) w,
-        not_done w ->
+        is_live w ->
         R i w ->
         entails (I + X) false (Cu q phi psi) (k i) w \/
         entails (I + X) true
           (Cu q phi (CRet (fun lr w' =>
-            exists i', lr = inl i' /\ not_done w' /\ R i' w' /\
+            exists i', lr = inl i' /\ is_live w' /\ R i' w' /\
               Rv (i', w') (i, w)))) (k i) w) ->
     entails X false (Cu q phi psi) (iter k i) w.
   Proof.
@@ -340,7 +340,7 @@ Section IterLemmas.
     - now eapply ticll_bind_l.
     - eapply (u_bind_r (b:=false) q) with
         (R:=fun lr w' =>
-          exists j, lr = inl j /\ not_done w' /\ R j w' /\
+          exists j, lr = inl j /\ is_live w' /\ R j w' /\
             Rv (j, w') (s, z)).
       + exact Hret.
       + intros lr w' (j & -> & Hd' & Hj & Hv).
@@ -351,15 +351,15 @@ Section IterLemmas.
   (** Natural-number ranks instantiate the same direct-body prefix algorithm. *)
   Lemma u_iter_prefix_nat {X I} (q: ticlq) Ri (f: I -> World E -> nat)
     (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
-    not_done w ->
+    is_live w ->
     Ri i w ->
     (forall (i: I) w,
-        not_done w ->
+        is_live w ->
         Ri i w ->
         entails (I + X) false (Cu q phi psi) (k i) w \/
         entails (I + X) true
           (Cu q phi (CRet (fun lr w' =>
-            exists i', lr = inl i' /\ not_done w' /\ Ri i' w' /\
+            exists i', lr = inl i' /\ is_live w' /\ Ri i' w' /\
               f i' w' < f i w))) (k i) w) ->
     entails X false (Cu q phi psi) (iter k i) w.
   Proof.
@@ -459,7 +459,7 @@ Section IterLemmas.
       rewrite unfold_iter.
       apply can_step_bind_l with k' wk; auto with ticl.
       specialize (H' _ _ TR).
-      now apply ticl_not_done in H'.
+      now apply ticl_is_live in H'.
     - intros t' w' TR.
       rewrite unfold_iter in TR.
       apply ktrans_bind_inv in TR as
@@ -506,7 +506,7 @@ Section IterLemmas.
                   end), w0; split.
       + rewrite unfold_iter.
         apply ktrans_bind_l; auto with ticl.
-        now apply ticl_not_done in H0'.
+        now apply ticl_is_live in H0'.
       + apply (eg_bind_chain φ
                  (fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0)).
         * now apply H0'. 

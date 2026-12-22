@@ -301,10 +301,10 @@ Section Entailment.
   Abbreviation MP X := (M E B X -> World E -> Prop).
 
   Equations entails (X : Type) (b : bool) (p : ticl_at E X b) : MP X :=
-  entails X false (CNow p) := fun _ w => p w /\ not_done w;
+  entails X false (CNow p) := fun _ w => p w /\ is_live w;
   entails X true (CRet p) := fun t w =>
     exists x, p x w /\
-      anc (fun _ w => not_done w) (fun _ => done_of x w) t w;
+      anc (fun _ w => is_live w) (fun _ => done_of x w) t w;
   entails X b (Cu Q_A p r) := auc (entails X false p) (entails X b r);
   entails X b (Cu Q_E p r) := euc (entails X false p) (entails X b r);
   entails X b (Cx Q_A p r) := anc (entails X false p) (entails X b r);
@@ -316,10 +316,10 @@ Section Entailment.
 
   (** One layer only: recursive children continue to use [entails]. *)
   Equations entails_step (X : Type) (b : bool) (p : ticl_at E X b) : MP X :=
-  entails_step X false (CNow p) := fun _ w => p w /\ not_done w;
+  entails_step X false (CNow p) := fun _ w => p w /\ is_live w;
   entails_step X true (CRet p) := fun t w =>
     exists x, p x w /\
-      anc (fun _ w => not_done w) (fun _ => done_of x w) t w;
+      anc (fun _ w => is_live w) (fun _ => done_of x w) t w;
   entails_step X b (Cu Q_A p r) := auc (entails X false p) (entails X b r);
   entails_step X b (Cu Q_E p r) := euc (entails X false p) (entails X b r);
   entails_step X b (Cx Q_A p r) := anc (entails X false p) (entails X b r);
@@ -367,7 +367,7 @@ Tactic Notation "ticl_normalize" "in" hyp(H) :=
 
 (** * Constructor laws, shared across modes. *)
 Lemma ticl_now `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
-  entails X false (CNow p) t w <-> p w /\ not_done w.
+  entails X false (CNow p) t w <-> p w /\ is_live w.
 Proof. reflexivity. Qed.
 Lemma ticl_pure `{KMS : Kripke M E B} X : forall (t : M E B X) w,
   <( t,w |=L pure )> <-> w = Pure.
@@ -379,7 +379,7 @@ Lemma ticl_pas `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
   <( t,w |=L pas p )> <-> pas_with p w.
 Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
 Lemma ticl_ret `{KMS : Kripke M E B} X : forall (t : M E B X) w (p : X -> World E -> Prop),
-  entails X true (CRet p) t w <-> exists x, p x w /\ anc (fun _ w => not_done w) (fun _ => done_of x w) t w.
+  entails X true (CRet p) t w <-> exists x, p x w /\ anc (fun _ w => is_live w) (fun _ => done_of x w) t w.
 Proof. intros; rewrite unfold_entails; reflexivity. Qed.
 #[global] Hint Resolve ticl_now ticl_pure ticl_act ticl_pas ticl_ret : ticl.
 
@@ -440,18 +440,18 @@ Proof. reflexivity. Qed.
 Lemma unfold_entails_eg `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
   entails X false (Cg Q_E p) t w = egc (entails X false p) t w.
 Proof. reflexivity. Qed.
-Lemma anc_not_done `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
-  anc p q t w -> not_done w.
-Proof. intros * (_ & Hs & _); now apply can_step_not_done with t. Qed.
-Lemma enc_not_done `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
-  enc p q t w -> not_done w.
-Proof. intros * (_ & t' & w' & TR & _); now apply ktrans_not_done with t t' w'. Qed.
-#[global] Hint Resolve enc_not_done anc_not_done : ticl.
-Lemma ticl_not_done `{KMS : Kripke M E B} X : forall b (t : M E B X) w (p : ticl_at E X b),
-  entails X b p t w -> not_done w.
+Lemma anc_is_live `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
+  anc p q t w -> is_live w.
+Proof. intros * (_ & Hs & _); now apply can_step_is_live with t. Qed.
+Lemma enc_is_live `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
+  enc p q t w -> is_live w.
+Proof. intros * (_ & t' & w' & TR & _); now apply ktrans_is_live with t t' w'. Qed.
+#[global] Hint Resolve enc_is_live anc_is_live : ticl.
+Lemma ticl_is_live `{KMS : Kripke M E B} X : forall b (t : M E B X) w (p : ticl_at E X b),
+  entails X b p t w -> is_live w.
 Proof.
-  assert (H : forall b (p : ticl_at E X b) (t : M E B X) w, entails X b p t w -> not_done w).
-  { apply (@ticl_at_ind E X (fun b p => forall t w, entails X b p t w -> not_done w)).
+  assert (H : forall b (p : ticl_at E X b) (t : M E B X) w, entails X b p t w -> is_live w).
+  { apply (@ticl_at_ind E X (fun b p => forall t w, entails X b p t w -> is_live w)).
     - intros p t w H; apply ticl_now in H; tauto.
     - intros p t w H; apply ticl_ret in H as (x & _ & Hd & _); exact Hd.
     - intros b q p IHp r IHr t w H; destruct q.
@@ -527,7 +527,7 @@ Proof. now intros * []. Qed.
 
 (** Prefix truth holds exactly at nonterminal worlds. *)
 Lemma ticll_top `{KMS: Kripke M E B} X: forall (t: M E B X) (w: World E),
-    not_done w -> <( t, w |=L ⊤ )>.
+    is_live w -> <( t, w |=L ⊤ )>.
 Proof.
   intros.
   now apply ticl_now.
@@ -588,7 +588,7 @@ Proof.
   revert t w.
   apply (auc_ind (fun t w => Acc kripke_step (t, w))).
   - intros t w Hdone; constructor; intros [u w'] TR; cbn in TR.
-    apply ktrans_not_done in TR; inversion Hdone; subst; inversion TR.
+    apply ktrans_is_live in TR; inversion Hdone; subst; inversion TR.
   - intros t w _ (_ & _ & IH); constructor; intros [u w'] TR.
     exact (IH u w' TR).
 Qed.

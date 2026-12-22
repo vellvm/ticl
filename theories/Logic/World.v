@@ -71,9 +71,9 @@ Qed.
 
 Global Hint Unfold done_eq: ticl.
 
-Variant not_done {E}: World E -> Prop :=
-  | NotDone (o: Obs E): not_done (Live o).
-Global Hint Constructors not_done: ticl.
+Variant is_live {E}: World E -> Prop :=
+  | IsLive (o: Obs E): is_live (Live o).
+Global Hint Constructors is_live: ticl.
 
 Variant is_done {E} X: World E -> Prop :=
   | IsDone (o: Obs E) (x: X): is_done X (Done o x).
@@ -85,13 +85,13 @@ Variant is_active {E}: World E -> Prop :=
   | ActiveAct {Y} (e: E Y) (v: Y): is_active (Live (Act e v)).
 Global Hint Constructors is_active: ticl.
 
-Lemma is_active_not_done {E}: forall (w: World E),
-    is_active w -> not_done w.
+Lemma is_active_is_live {E}: forall (w: World E),
+    is_active w -> is_live w.
 Proof. intros w H; destruct H; constructor. Qed.
-Global Hint Resolve is_active_not_done: ticl.
+Global Hint Resolve is_active_is_live: ticl.
 
-Definition not_done_dec {E}: forall (w: World E),
-    {not_done w} + {exists X, is_done X w}.
+Definition is_live_dec {E}: forall (w: World E),
+    {is_live w} + {exists X, is_done X w}.
 Proof.
   destruct w.
   - left; constructor.

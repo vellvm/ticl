@@ -36,7 +36,7 @@ Section CTreeTrans.
 
   (** How a label moves the world. The only place worlds are stepped. *)
   Variant wstep {X}: label E X -> World E -> World E -> Prop :=
-  | WstepTau w: not_done w -> wstep τ w w
+  | WstepTau w: is_live w -> wstep τ w w
   | WstepAsk {Y} (e: E Y) w: is_active w -> wstep (ask e) w (Pas e)
   | WstepRcv {Y} (e: E Y) (v: Y): wstep (rcv e v) (Pas e) (Act e v)
   | WstepVal (x: X) w wd: done_of x w wd -> wstep (val x) w wd.
@@ -61,8 +61,8 @@ Section CTreeTrans.
     exists (l: label E X) (s s': CTree.Eq.Main.Trans.S E B X),
       kstate t w s /\ trans l s s' /\ ktree s' t' /\ wstep l w w'.
 
-  Lemma wstep_not_done {X}: forall (l: label E X) w w',
-      wstep l w w' -> not_done w.
+  Lemma wstep_is_live {X}: forall (l: label E X) w w',
+      wstep l w w' -> is_live w.
   Proof.
     intros * H; destruct H as [? Hd | ? ? ? Ha | | ? ? ? Hd]; auto with ticl;
       try destruct Hd; constructor.
@@ -73,7 +73,7 @@ Section CTreeTrans.
       ktrans X := @ktrans_ X
     }.
   Next Obligation.
-    destruct H as (l & s & s' & _ & _ & _ & Hw); eapply wstep_not_done, Hw.
+    destruct H as (l & s & s' & _ & _ & _ & Hw); eapply wstep_is_live, Hw.
   Defined.
   Hint Unfold ktrans: ticl.
   Arguments ktrans /.
@@ -90,7 +90,7 @@ Section CTreeTrans.
 
   (** Introduction rules, one per label. *)
   Lemma ktrans_tau {X}: forall (t t': ctree E B X) w,
-      not_done w -> trans τ t t' -> |t, w| ↦ |t', w|.
+      is_live w -> trans τ t t' -> |t, w| ↦ |t', w|.
   Proof.
     intros * Hd TR; exists τ, (Active t), (Active t'); split4; auto with ticl.
   Qed.
@@ -117,7 +117,7 @@ Section CTreeTrans.
   (** Inversion: one case per label. *)
   Lemma ktrans_inv {X}: forall (t t': ctree E B X) w w',
       |t, w| ↦ |t', w'| ->
-        (not_done w /\ w' = w /\ trans τ t t')
+        (is_live w /\ w' = w /\ trans τ t t')
         \/ (exists Y (e: E Y) k, is_active w /\ w' = Pas e
                            /\ trans (ask e) t (Passive e k) /\ t' ≅ Vis e k)
         \/ (exists Y (e: E Y) k (v: Y), w = Pas e /\ w' = Act e v
@@ -277,7 +277,7 @@ Section CTreeTrans.
 
   (** [Step t] is a single [τ] step. *)
   Lemma ktrans_step {X}: forall (t t': ctree E B X) w w',
-      |Step t, w| ↦ |t', w'| <-> (t' ≅ t /\ w = w' /\ not_done w).
+      |Step t, w| ↦ |t', w'| <-> (t' ≅ t /\ w = w' /\ is_live w).
   Proof.
     split; intro TR.
     - apply ktrans_inv in TR as
@@ -293,7 +293,7 @@ Section CTreeTrans.
 
   (** [BrS c k] is a single [τ] step choosing a branch. *)
   Lemma ktrans_brS {X Y}: forall (c: B Y) (t: ctree E B X) (k: Y -> ctree E B X) w w',
-      |BrS c k, w| ↦ |t, w'| <-> (exists (i: Y), t ≅ k i /\ w = w' /\ not_done w).
+      |BrS c k, w| ↦ |t, w'| <-> (exists (i: Y), t ≅ k i /\ w = w' /\ is_live w).
   Proof.
     split; intro TR.
     - apply ktrans_br in TR as (i & TR).
@@ -385,7 +385,7 @@ Section CTreeTrans.
       ~ (exists t' w', |t, w| ↦ |t', w'|).
   Proof.
     intros * Hret (t' & w' & TR).
-    apply ktrans_not_done in TR; inv Hret; inv TR.
+    apply ktrans_is_live in TR; inv Hret; inv TR.
   Qed.
   Hint Resolve done_not_ktrans: ticl.
 
@@ -393,7 +393,7 @@ Section CTreeTrans.
   Lemma ktrans_done_inv{X}: forall (t t': ctree E B X) (o: Obs E) (x: X) w,
       ~ |t, Done o x| ↦ |t', w|.
   Proof.
-    intros * TR; apply ktrans_not_done in TR; inv TR.
+    intros * TR; apply ktrans_is_live in TR; inv TR.
   Qed.
   Hint Resolve ktrans_done_inv: ticl.
 
@@ -415,7 +415,7 @@ Section CTreeTrans.
   Lemma ktrans_done_eq_inv{X}: forall (t t': ctree E B X) w (x: X) w',
       |t, w| ↦ |t', w'| ->
       done_eq x w' ->
-      trans (val x) t Stuck /\ not_done w /\ done_of x w w'.
+      trans (val x) t Stuck /\ is_live w /\ done_of x w w'.
   Proof.
     intros * TR Hd; destruct Hd as [o x' <-].
     apply ktrans_inv in TR as
@@ -430,7 +430,7 @@ Section CTreeTrans.
   (** Left [ktrans] and [bind] lemma, if [t] steps to [t'], then [x <- t ;; k x] steps to [x <- t' ;; k x]. *)
   Lemma ktrans_bind_l{X Y}: forall (t t': ctree E B Y) (k: Y -> ctree E B X) w w',
       |t, w| ↦ |t', w'| ->
-      not_done w' ->
+      is_live w' ->
       |x <- t ;; k x, w| ↦ |x <- t' ;; k x, w'|.
   Proof.
     intros * TR Hd'.
@@ -464,7 +464,7 @@ Section CTreeTrans.
                            (t: ctree E B X) (u: ctree E B Y) (k: X -> ctree E B Y),
       |x <- t ;; k x, w| ↦ |u, w'| ->
       (exists t', |t, w| ↦ |t', w'|
-             /\ not_done w'
+             /\ is_live w'
              /\ u ≅ x <- t' ;; k x) \/
         (* [t] returns [x], [t>>=k] steps if [k x] steps *)
         (exists y w_, |t, w| ↦ |Stuck, w_|
@@ -473,7 +473,7 @@ Section CTreeTrans.
   Proof.
     intros X Y w w' t u k TR.
     (* every live world has a return transition *)
-    assert (Hret: forall (x: X), not_done w -> trans (val x) t Stuck ->
+    assert (Hret: forall (x: X), is_live w -> trans (val x) t Stuck ->
                             |t, w| ↦ |Stuck, Done (match w with Live o => o | Done o _ => o end) x|
                             /\ done_eq x (Done (match w with Live o => o | Done o _ => o end) x)).
     { intros x Hd TRv; destruct Hd as [o]; split; [eapply ktrans_val; eauto with ticl | constructor; reflexivity]. }
@@ -491,7 +491,7 @@ Section CTreeTrans.
         left; exists (Vis e' g'); split3; auto with ticl.
         * eapply ktrans_ask; eauto; reflexivity.
         * rewrite Heq, bind_vis; apply vis_equ_node; intro; now symmetry.
-      + right; destruct (Hret x (is_active_not_done _ Ha) TRv); do 2 eexists; split3; eauto with ticl.
+      + right; destruct (Hret x (is_active_is_live _ Ha) TRv); do 2 eexists; split3; eauto with ticl.
     - apply trans_bind_inv in TR as
           [(Hl & _) | [(Z' & e' & Hl & g' & TR & Hu) | (x & TRv & TRk)]]; try discriminate.
       + dependent destruction Hl; dependent destruction Hu.
@@ -508,13 +508,13 @@ Section CTreeTrans.
 End CTreeTrans.
 
 #[global] Hint Constructors
-  wstep kstate ktree not_done done_with act_with pas_with is_active: ticl.
+  wstep kstate ktree is_live done_with act_with pas_with is_active: ticl.
 
 #[global] Hint Resolve
   ktrans_tau ktrans_ask ktrans_rcv ktrans_val
   ktrans_stuck ktrans_br ktrans_brS ktrans_step ktrans_vis_ask ktrans_vis_rcv ktrans_done
-  ktrans_done_inv can_step_not_done
-  ktrans_not_done ktrans_bind_inv
+  ktrans_done_inv can_step_is_live
+  ktrans_is_live ktrans_bind_inv
   ktrans_to_done_inv
   ktrans_guard ktrans_pure_pred: ticl.
 

@@ -59,7 +59,7 @@ Section StateLemmas.
   (** Ret lemma for [interp_state] and suffix [ret] *)
   Theorem axr_state_ret{X}: forall R (x: X) w,
       R (σ, x) w ->
-      not_done w ->
+      is_live w ->
       <( {interp_state h (Ret x: ctree E B X) σ}, w |=R ret R )>.
   Proof.
     intros.
@@ -387,15 +387,15 @@ Section StateLemmas.
     (Ri : G -> I -> Σ -> WorldW W -> Prop) (ltG : relation G)
     (k : I -> ctree E B (I + X)) (φ ψ : ticllW W) :
     well_founded ltG ->
-    (forall g i sigma w, not_done w -> Ri g i sigma w ->
+    (forall g i sigma w, is_live w -> Ri g i sigma w ->
       entails (Σ * (I + X)) false (Cu q φ ψ)
         (interp_state h (k i) sigma) w \/
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(sigma',lr) w' =>
-          exists g' i', lr = inl i' /\ not_done w' /\
+          exists g' i', lr = inl i' /\ is_live w' /\
             Ri g' i' sigma' w' /\ ltG g' g)))
         (interp_state h (k i) sigma) w) ->
-    forall g i sigma w, not_done w -> Ri g i sigma w ->
+    forall g i sigma w, is_live w -> Ri g i sigma w ->
       entails (Σ * X) false (Cu q φ ψ)
         (interp_state h (CTree.iter k i) sigma) w.
   Proof.
@@ -407,7 +407,7 @@ Section StateLemmas.
     - now apply ticll_bind_l.
     - eapply (u_bind_r (b:=false) q) with
         (R:=fun '(sigma',lr) w' =>
-          exists g' i', lr = inl i' /\ not_done w' /\
+          exists g' i', lr = inl i' /\ is_live w' /\
             Ri g' i' sigma' w' /\ ltG g' g).
       + exact Hstep.
       + intros [sigma' lr] w' (g' & i' & Hlr & Hd' & Hi' & Hlt).
@@ -422,15 +422,15 @@ Section StateLemmas.
     (k : I -> ctree E B (I + X)) (φ : ticllW W)
     (ψ : ticl_at (writerE W) (Σ * X) b) :
     well_founded ltG ->
-    (forall g i sigma w, not_done w -> Ri g i sigma w ->
+    (forall g i sigma w, is_live w -> Ri g i sigma w ->
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(sigma',lr) w' =>
           match lr with
-          | inl i' => exists g', not_done w' /\ Ri g' i' sigma' w' /\ ltG g' g
+          | inl i' => exists g', is_live w' /\ Ri g' i' sigma' w' /\ ltG g' g
           | inr x => entails (Σ * X) b ψ
               (Ret (sigma',x) : ctreeW W B (Σ * X)) w'
           end))) (interp_state h (k i) sigma) w) ->
-    forall g i sigma w, not_done w -> Ri g i sigma w ->
+    forall g i sigma w, is_live w -> Ri g i sigma w ->
       entails (Σ * X) b (Cu q φ ψ)
         (interp_state h (CTree.iter k i) sigma) w.
   Proof.
@@ -441,7 +441,7 @@ Section StateLemmas.
     eapply (u_bind_r (b:=b) q) with
       (R:=fun '(sigma',lr) w' =>
         match lr with
-        | inl i' => exists g', not_done w' /\ Ri g' i' sigma' w' /\ ltG g' g
+        | inl i' => exists g', is_live w' /\ Ri g' i' sigma' w' /\ ltG g' g
         | inr x => entails (Σ * X) b ψ
             (Ret (sigma',x) : ctreeW W B (Σ * X)) w'
         end).
@@ -456,12 +456,12 @@ Section StateLemmas.
     (Ri : I -> Σ -> WorldW W -> Prop)
     (Rv : relation (I * Σ * WorldW W)) (i : I) w
     (k : I -> ctree E B (I + X)) (φ ψ : ticllW W) :
-    well_founded Rv -> not_done w -> Ri i σ w ->
-    (forall i s w, not_done w -> Ri i s w ->
+    well_founded Rv -> is_live w -> Ri i σ w ->
+    (forall i s w, is_live w -> Ri i s w ->
       entails (Σ * (I + X)) false (Cu q φ ψ) (interp_state h (k i) s) w \/
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(s',lr) w' =>
-          exists i', lr = inl i' /\ not_done w' /\ Ri i' s' w' /\
+          exists i', lr = inl i' /\ is_live w' /\ Ri i' s' w' /\
             Rv (i',s',w') (i,s,w))))
         (interp_state h (k i) s) w) ->
     entails (Σ * X) false (Cu q φ ψ)
@@ -490,16 +490,16 @@ Section StateLemmas.
   Theorem au_state_iter_prefix{X I} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     Ri i σ w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         <( {interp_state h (k i) σ}, w |=L φ AU ψ )> \/
           <( {interp_state h (k i) σ}, w |=R φ AU ret
                       {fun '(σ', lr) (w': WorldW W) =>
                          exists i', lr = inl i'
-                               /\ not_done w'
+                               /\ is_live w'
                                /\ Ri i' σ' w'
                                /\ Rv (i', σ', w') (i, σ, w)})>) ->
     <( {interp_state h (CTree.iter k i) σ}, w |=L φ AU ψ )>.
@@ -516,23 +516,23 @@ Section StateLemmas.
   Theorem aul_state_iter_split{X I} R Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     R i σ w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         R i σ w ->
         <( {interp_state h (k i) σ}, w |=R φ AU ret
                     {fun '(σ', lr) (w': WorldW W) =>
                        exists i', lr = inl i'
-                             /\ not_done w'
+                             /\ is_live w'
                              /\ Ri i' σ' w'} )> \/ 
         <( {interp_state h (k i) σ}, w |=R φ AU ret
                     {fun '(σ', lr) (w': WorldW W) =>
                        exists i', lr = inl i'
-                             /\ not_done w'
+                             /\ is_live w'
                              /\ R i' σ' w'
                              /\ Rv (i', σ', w') (i, σ, w) })>) ->
-    (forall i w σ, not_done w -> Ri i σ w -> <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>) ->
+    (forall i w σ, is_live w -> Ri i σ w -> <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>) ->
     <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>.
   Proof.
     unfold iter, MonadIter_ctree.
@@ -548,13 +548,13 @@ Section StateLemmas.
     rename H into HindWf.
     intros.
     destruct (H _ _ _ Hd HR); rewrite interp_state_unfold_iter.
-    - apply (u_bind_r (b:=false) Q_A) with (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ not_done w' /\ Ri i' σ' w'); auto with ticl.
+    - apply (u_bind_r (b:=false) Q_A) with (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ Ri i' σ' w'); auto with ticl.
       intros (σ' & [i' | r]) w' (i_ & His & Hd' & HRi); inv His.
       rewrite sbisim_guard.
       apply Hi; auto with ticl.
     - eapply (u_bind_r (b:=false) Q_A) with
         (R:=fun '(σ', lr) (w': WorldW W) =>
-              exists i' : I, lr = inl i' /\ not_done w'/\ R i' σ' w' /\ Rv (i', σ', w') (i, σ, w)); auto with ticl. 
+              exists i' : I, lr = inl i' /\ is_live w'/\ R i' σ' w' /\ Rv (i', σ', w') (i, σ, w)); auto with ticl. 
       intros (σ' & [i' | r]) w' (j & Hinv & Hd' & HR' & HRv'); inv Hinv.
       rewrite sbisim_guard.
       remember (j, σ', w') as y.
@@ -569,12 +569,12 @@ Section StateLemmas.
     (Rv : relation (I * Σ * WorldW W)) (i : I) w
     (k : I -> ctree E B (I + X)) (φ : ticllW W)
     (ψ : ticl_at (writerE W) (Σ * X) b) :
-    well_founded Rv -> not_done w -> Ri i σ w ->
-    (forall i s w, not_done w -> Ri i s w ->
+    well_founded Rv -> is_live w -> Ri i σ w ->
+    (forall i s w, is_live w -> Ri i s w ->
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(s',lr) w' =>
           match lr with
-          | inl i' => not_done w' /\ Ri i' s' w' /\ Rv (i',s',w') (i,s,w)
+          | inl i' => is_live w' /\ Ri i' s' w' /\ Rv (i',s',w') (i,s,w)
           | inr r => entails (Σ * X) b ψ
               (Ret (s',r) : ctreeW W B (Σ * X)) w'
           end))) (interp_state h (k i) s) w) ->
@@ -603,15 +603,15 @@ Section StateLemmas.
   Theorem au_state_iter{X I} {b : bool} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w
     (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         (entails _ true (<( φ AU ret
                     {fun '(σ', lr) (w': WorldW W) =>
                        match lr with
-                       | inl i' => not_done w' /\ Ri i' σ' w' /\ Rv (i', σ', w') (i, σ, w)
+                       | inl i' => is_live w' /\ Ri i' σ' w' /\ Rv (i', σ', w') (i, σ, w)
                        | inr r => (entails _ b (<( ψ )>) (Ret (σ', r): ctreeW W B (Σ * X)) (w'))
                        end} )>) (interp_state h (k i) σ) (w))) ->
     (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i) σ) (w)).
@@ -622,14 +622,14 @@ Section StateLemmas.
   (** Lift the iter lemma [u_iter_next] to state events. 
       Intuitively this lemma unfolds one loop iteration [k i] *)
   Theorem au_state_iter_next{X I} {b : bool} R (i: I) w (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b):
-    (entails _ true (<( φ AU ret {fun '(σ, lr) w => exists i, lr = inl i /\ not_done w /\ R i σ w} )>) (interp_state h (k i) σ) (w)) ->
-    (forall (i: I) σ w, R i σ w -> not_done w -> (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i) σ) (w))) ->
+    (entails _ true (<( φ AU ret {fun '(σ, lr) w => exists i, lr = inl i /\ is_live w /\ R i σ w} )>) (interp_state h (k i) σ) (w)) ->
+    (forall (i: I) σ w, R i σ w -> is_live w -> (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i) σ) (w))) ->
     (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i) σ) (w)).
   Proof.
     unfold iter, MonadIter_ctree.
     intros.
     rewrite interp_state_unfold_iter.
-    apply (u_bind_r (b:=b) Q_A) with (R:=(fun '(σ, lr) w => exists i, lr = inl i /\ not_done w /\ R i σ w)); auto with ticl.
+    apply (u_bind_r (b:=b) Q_A) with (R:=(fun '(σ, lr) w => exists i, lr = inl i /\ is_live w /\ R i σ w)); auto with ticl.
     intros [σ' lr] ? (i' & -> & Hd & HR).
     rewrite sbisim_guard; auto with ticl.
   Qed.
@@ -637,7 +637,7 @@ Section StateLemmas.
   (** Convenience lemma for [au_state_iter_next], does not require the [R] postcondition if [k i] is deterministic. *)
   Theorem au_state_iter_next_eq{X I} {b : bool} (i i': I) w w' σ' (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b):
     (entails _ true (<( φ AU ret= {(σ', inl i')} w' )>) (interp_state h (k i) σ) (w)) ->
-    not_done w' ->
+    is_live w' ->
     (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i') σ') (w')) ->
     (entails _ b (<( φ AU ψ )>) (interp_state h (iter k i) σ) (w)).
   Proof.
@@ -654,16 +654,16 @@ Section StateLemmas.
   Lemma eu_state_iter_prefix{X I} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         <( {interp_state h (k i) σ}, w |=L φ EU ψ )> \/
           <( {interp_state h (k i) σ}, w |=R φ EU ret
                       {fun '(σ', lr) w' =>
                          exists i', lr = inl i'
-                               /\ not_done w'
+                               /\ is_live w'
                                /\ Ri i' σ' w'
                                /\ Rv (i', σ', w') (i, σ, w)})>) ->
     <( {interp_state h (iter k i) σ}, w |=L φ EU ψ )>.
@@ -675,15 +675,15 @@ Section StateLemmas.
   Theorem eu_state_iter{X I} {b : bool} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w 
     (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
     well_founded Rv ->
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         (entails _ true (<( φ EU ret
                     {fun '(σ', lr) w' =>
                        match lr with
-                       | inl i' => not_done w' /\ Ri i' σ' w' /\ Rv (i', σ', w') (i, σ, w)
+                       | inl i' => is_live w' /\ Ri i' σ' w' /\ Rv (i', σ', w') (i, σ, w)
                        | inr r => (entails _ b (<( ψ )>) (Ret (σ', r): ctreeW W B (Σ * X)) (w'))
                        end} )>) (interp_state h (k i) σ) (w))) ->
     (entails _ b (<( φ EU ψ )>) (interp_state h (iter k i) σ) (w)).
@@ -693,15 +693,15 @@ Section StateLemmas.
 
   (** Lift the iter lemma [ag_iter] to state events. *)
   Lemma ag_state_iter{X I} R i w (k: I -> ctree E B (I + X)) (φ : ticllW W):
-    not_done w ->
+    is_live w ->
     R i σ w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         R i σ w ->
         <( {interp_state h (iter k i) σ}, w |=L φ )> /\
         <( {interp_state h (k i) σ}, w |=R AX (φ AU ret
                     {fun '(σ', lr) w' =>
-                       exists (i': I), lr = inl i' /\ not_done w' /\ R i' σ' w'}) )>) ->
+                       exists (i': I), lr = inl i' /\ is_live w' /\ R i' σ' w'}) )>) ->
     <( {interp_state h (CTree.iter k i) σ}, w |=L AG φ )>.
   Proof.
     intros.
@@ -718,7 +718,7 @@ Section StateLemmas.
       destruct Hs as (k' & wk & TRk).
       apply can_step_bind_l with k' wk; auto with ticl.
       specialize (H1' _ _ TRk).
-      now apply ticl_not_done in H1'.
+      now apply ticl_is_live in H1'.
     - intros t' w' TR.
       rewrite interp_state_unfold_iter in TR.
       apply ktrans_bind_inv in TR as
@@ -726,7 +726,7 @@ Section StateLemmas.
       + (* [k x] steps *)
         rewrite Heq; clear Heq t'.
         apply (ag_bind_chain φ
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ not_done w' /\ R i' σ' w')).
+                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
         * now apply H1'. 
         * intros [σ' [l | r]] w_ (? & Hinv & Hd & HR); inv Hinv.
           rewrite sbisim_guard.
@@ -740,15 +740,15 @@ Section StateLemmas.
       every round returns to the loop. States inside a round inherit [AF ψ]
       from the next round, so [ψ] is never required of the body alone. *)
   Lemma ag_af_state_iter{X I} R i w (k: I -> ctree E B (I + X)) (ψ : ticllW W):
-    not_done w ->
+    is_live w ->
     R i σ w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         R i σ w ->
         <( {interp_state h (iter k i) σ}, w |=L AF ψ )> /\
         <( {interp_state h (k i) σ}, w |=R AX (AF ret
                     {fun '(σ', lr) w' =>
-                       exists (i': I), lr = inl i' /\ not_done w' /\ R i' σ' w'}) )>) ->
+                       exists (i': I), lr = inl i' /\ is_live w' /\ R i' σ' w'}) )>) ->
     <( {interp_state h (CTree.iter k i) σ}, w |=L AG AF ψ )>.
   Proof.
     intros Hd0 HR0 Hbody.
@@ -764,7 +764,7 @@ Section StateLemmas.
       destruct Hs as (k' & wk & TRk).
       apply can_step_bind_l with k' wk; auto with ticl.
       specialize (H1' _ _ TRk).
-      now apply ticl_not_done in H1'.
+      now apply ticl_is_live in H1'.
     - intros t' w' TR.
       rewrite interp_state_unfold_iter in TR.
       apply ktrans_bind_inv in TR as
@@ -772,14 +772,14 @@ Section StateLemmas.
       + (* [k x] steps *)
         rewrite Heq; clear Heq t'.
         apply (ag_bind_chain_gen <( AF ψ )>
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ not_done w' /\ R i' σ' w')).
+                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
         * (* every state of the round reaches the next round, where [AF ψ] holds *)
           specialize (H1' _ _ TR0); apply ticl_au in H1'; clear TR0 Hd_.
           induction H1' as [u z Hr | u z (Hp0 & Hs0 & Hn) (_ & _ & IH)].
           -- now apply MatchA.
           -- apply StepA; split3; [| exact Hs0 | exact IH].
              apply (u_bind_r (b:=false) Q_A) with
-               (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ not_done w' /\ R i' σ' w').
+               (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w').
              ++ apply ticl_au, StepA; split3; [exact Hp0 | exact Hs0 | exact Hn].
              ++ intros [σ' [l | r]] w_ (? & Hinv & Hd' & HR); inv Hinv.
                 rewrite sbisim_guard.
@@ -795,14 +795,14 @@ Section StateLemmas.
   (** Lift the iter lemma [eg_iter] to state events. *)
   Lemma eg_state_iter{X I} R (i: I) w (k: I -> ctree E B (I + X)) (φ : ticllW W):
     R i σ w ->
-    not_done w ->
+    is_live w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         R i σ w ->
         <( {interp_state h (iter k i) σ}, w |=L φ )> /\
         <( {interp_state h (k i) σ}, w |=R EX (φ EU ret
                     {fun '(σ', lr) w' =>
-                       exists (i': I), lr = inl i' /\ not_done w' /\ R i' σ' w'}) )>) ->
+                       exists (i': I), lr = inl i' /\ is_live w' /\ R i' σ' w'}) )>) ->
     <( {interp_state h (iter k i) σ}, w |=L EG φ )>.
   Proof.
     unfold iter, MonadIter_ctree.
@@ -822,9 +822,9 @@ Section StateLemmas.
                  | (s, inr r) => Ret (s, r)
                   end), w0; split.
       + apply ktrans_bind_l; auto with ticl.
-        now apply ticl_not_done in H1'.
+        now apply ticl_is_live in H1'.
       + apply (eg_bind_chain φ
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ not_done w' /\ R i' σ' w')).
+                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
         * now apply H1'. 
         * intros [σ' [l | r]] w_ (? & Hinv & Hd & HR); inv Hinv.
           rewrite sbisim_guard.
@@ -858,12 +858,12 @@ Section StateLemmas.
   Theorem u_state_iter_prefix_nat {X I} (q : ticlq)
     (Ri : I -> Σ -> WorldW W -> Prop) (f : I -> Σ -> WorldW W -> nat)
     (i : I) w (k : I -> ctree E B (I + X)) (φ ψ : ticllW W) :
-    not_done w -> Ri i σ w ->
-    (forall i s w, not_done w -> Ri i s w ->
+    is_live w -> Ri i σ w ->
+    (forall i s w, is_live w -> Ri i s w ->
       entails (Σ * (I + X)) false (Cu q φ ψ) (interp_state h (k i) s) w \/
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(s',lr) w' =>
-          exists i', lr = inl i' /\ not_done w' /\ Ri i' s' w' /\
+          exists i', lr = inl i' /\ is_live w' /\ Ri i' s' w' /\
             f i' s' w' < f i s w))) (interp_state h (k i) s) w) ->
     entails (Σ * X) false (Cu q φ ψ)
       (interp_state h (CTree.iter k i) σ) w.
@@ -877,16 +877,16 @@ Section StateLemmas.
   (** Lift the iter lemma [u_iter_prefix_nat] to state events with ranking function [f]. *)
   Theorem au_state_iter_prefix_nat{X I} Ri (f: I -> Σ -> WorldW W -> nat) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         <( {interp_state h (k i) σ}, w |=L φ AU ψ )> \/
           <( {interp_state h (k i) σ}, w |=R φ AU ret
                       {fun '(σ', lr) (w': WorldW W) =>
                          exists i', lr = inl i'
-                               /\ not_done w'
+                               /\ is_live w'
                                /\ Ri i' σ' w'
                                /\ f i' σ' w' < f i σ w})>) ->
     <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>.
@@ -897,23 +897,23 @@ Section StateLemmas.
   (** Lift the liveness split lemma [u_iter_split] to state events with ranking function [f]. *)
   Theorem aul_state_iter_split_nat{X I} R Ri (f: I -> Σ -> WorldW W -> nat) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
-    not_done w ->
+    is_live w ->
     R i σ w ->
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         R i σ w ->
         <( {interp_state h (k i) σ}, w |=R φ AU ret
                     {fun '(σ', lr) (w': WorldW W) =>
                        exists i', lr = inl i'
-                             /\ not_done w'
+                             /\ is_live w'
                              /\ Ri i' σ' w'} )> \/ 
         <( {interp_state h (k i) σ}, w |=R φ AU ret
                     {fun '(σ', lr) (w': WorldW W) =>
                        exists i', lr = inl i'
-                             /\ not_done w'
+                             /\ is_live w'
                              /\ R i' σ' w'
                              /\ f i' σ' w' < f i σ w })>) ->
-    (forall i w σ, not_done w -> Ri i σ w -> <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>) ->
+    (forall i w σ, is_live w -> Ri i σ w -> <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>) ->
     <( {interp_state h (iter k i) σ}, w |=L φ AU ψ )>.
   Proof.     
     intros.
@@ -925,12 +925,12 @@ Section StateLemmas.
     (Ri : I -> Σ -> WorldW W -> Prop) (f : I -> Σ -> WorldW W -> nat)
     (i : I) w (k : I -> ctree E B (I + X)) (φ : ticllW W)
     (ψ : ticl_at (writerE W) (Σ * X) b) :
-    not_done w -> Ri i σ w ->
-    (forall i s w, not_done w -> Ri i s w ->
+    is_live w -> Ri i σ w ->
+    (forall i s w, is_live w -> Ri i s w ->
       entails (Σ * (I + X)) true
         (Cu q φ (CRet (fun '(s',lr) w' =>
           match lr with
-          | inl i' => not_done w' /\ Ri i' s' w' /\ f i' s' w' < f i s w
+          | inl i' => is_live w' /\ Ri i' s' w' /\ f i' s' w' < f i s w
           | inr r => entails (Σ * X) b ψ
               (Ret (s',r) : ctreeW W B (Σ * X)) w'
           end))) (interp_state h (k i) s) w) ->
@@ -946,15 +946,15 @@ Section StateLemmas.
   (** Lift the iter lemma [u_iter_nat] to state events with ranking function [f]. *)
   Theorem au_state_iter_nat{X I} {b : bool} Ri (f: I -> Σ -> WorldW W -> nat) (i: I) w
     (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         (entails _ true (<( φ AU ret
                                        {fun '(σ', lr) (w': WorldW W) =>
                                           match lr with
-                                          | inl i' => not_done w'
+                                          | inl i' => is_live w'
                                                      /\ Ri i' σ' w'
                                                      /\ f i' σ' w' < f i σ w
                                           | inr r => (entails _ b (<( ψ )>) (Ret (σ', r): ctreeW W B (Σ * X)) (w'))
@@ -967,16 +967,16 @@ Section StateLemmas.
   (** Lift direct-body existential iteration to state events with ranking function [f]. *)
   Lemma eu_state_iter_prefix_nat{X I} Ri (f: I -> Σ -> WorldW W -> nat) (i: I) w
     (k: I -> ctree E B (I + X)) (φ ψ: ticllW W):
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         <( {interp_state h (k i) σ}, w |=L φ EU ψ )> \/
           <( {interp_state h (k i) σ}, w |=R φ EU ret
                       {fun '(σ', lr) w' =>
                          exists i', lr = inl i'
-                               /\ not_done w'
+                               /\ is_live w'
                                /\ Ri i' σ' w'
                                /\ f i' σ' w' < f i σ w})>) ->
     <( {interp_state h (CTree.iter k i) σ}, w |=L φ EU ψ )>.
@@ -987,15 +987,15 @@ Section StateLemmas.
   (** Lift return-based existential iteration to state events with ranking function [f]. *)
   Theorem eu_state_iter_nat{X I} {b : bool} Ri (f: I -> Σ -> WorldW W -> nat)(i: I) w
     (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
-    not_done w ->
+    is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
-        not_done w ->
+        is_live w ->
         Ri i σ w ->
         (entails _ true (<( φ EU ret
                     {fun '(σ', lr) w' =>
                        match lr with
-                       | inl i' => not_done w' /\ Ri i' σ' w' /\ f i' σ' w' < f i σ w
+                       | inl i' => is_live w' /\ Ri i' σ' w' /\ f i' σ' w' < f i σ w
                        | inr r => (entails _ b (<( ψ )>) (Ret (σ', r): ctreeW W B (Σ * X)) (w'))
                        end} )>) (interp_state h (k i) σ) (w))) ->
     (entails _ b (<( φ EU ψ )>) (interp_state h (iter k i) σ) (w)).
@@ -1014,7 +1014,7 @@ Section StateELemmas.
 
   (** [get] commands terminate in one step and return the initial state. *)
   Lemma axr_get: forall (w: WorldW S) R,
-      not_done w ->
+      is_live w ->
       R (s,s) w ->
       <( {instr_stateE (get: ctree (stateE S) B S) s}, w |=R ret R )>.
   Proof.
@@ -1026,7 +1026,7 @@ Section StateELemmas.
 
   (** [get] commands terminate eventually, this is a simple consequence of [axr_get]. *)
   Lemma aur_get: forall (w: WorldW S) ψ R,
-      not_done w ->
+      is_live w ->
       R (s,s) w ->
       <( {instr_stateE (get: ctree (stateE S) B S) s}, w |=R ψ AU ret R )>.
   Proof.
@@ -1058,7 +1058,7 @@ Section StateELemmas.
   (** [get] commands terminate in one step and return the initial state. *)
   Lemma eur_get: forall (w: WorldW S) ψ R,
       R (s,s) w ->
-      not_done w ->
+      is_live w ->
       <( {instr_stateE (get: ctree (stateE S) B S) s}, w |=R ψ EU ret R )>.
   Proof.
     intros.

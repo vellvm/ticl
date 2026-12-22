@@ -278,7 +278,7 @@ Module StImp.
     Lemma axr_ccomp_lt: forall x (c: string) b ctx w (v: nat),
         lookup c ctx = Some v ->
         b = Nat.ltb x v ->
-        not_done w ->
+        is_live w ->
         <( {instr_comp [[x <? c]] ctx}, {w} |=R ret= {(ctx, b)} {w} )>.
     Proof.
       intros; subst b.
@@ -297,7 +297,7 @@ Module StImp.
         v = v' ->
         ctx = ctx' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp v ctx}, w |=R ret= {(ctx', v')} w' )>.
     Proof.
       intros; subst.
@@ -312,7 +312,7 @@ Module StImp.
         v2 = v0 + v1 ->
         ctx = ctx' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp [[ c + v1 ]] ctx}, w |=R ret= {(ctx', v2)} w' )>.
     Proof.
       intros; subst.
@@ -330,7 +330,7 @@ Module StImp.
         v2 = v0 - v1 ->
         ctx = ctx' ->
         w = w' ->
-        not_done w ->
+        is_live w ->
         <( {instr_exp [[ c - v1 ]] ctx}, w |=R ret= {(ctx', v2)} w' )>.
     Proof.
       intros; subst.
@@ -448,10 +448,10 @@ Module StImp.
       apply (au_state_iter_next_eq _ _ (b:=suffix)) with tt w' ctx'; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
-        + cbn; apply ticl_not_done in H1.
+        + cbn; apply ticl_is_live in H1.
           eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
           cleft; axr_state_ret_eq.
-      - apply ticl_not_done in H1; eauto with ticl.
+      - apply ticl_is_live in H1; eauto with ticl.
     Qed.
 
     (** The loop terminates if [c] evaluates to [false] *)
@@ -465,7 +465,7 @@ Module StImp.
       eapply (u_bind_r_eq (b:=suffix)).
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
-        + apply ticl_not_done in H0.
+        + apply ticl_is_live in H0.
           cleft; axr_state_ret_eq.
       - cleft; eauto with ticl.
     Qed.

@@ -14,7 +14,7 @@ Generalizable All Variables.
 (** * Ticl Kripke model *)
 (** We define Ticl abstractly over a family of models [M] parametrized by an indexed event
     signature [E] and a branch signature [B].
-    The models are equipped with a transition relation [ktrans], a notion of world [World E] and a notion of done [not_done].
+    The models are equipped with a transition relation [ktrans], a notion of world [World E] and a notion of done [is_live].
 
     The abstract model is extensible, for example if we want to define Ticl in terms of a new coinductive tree
     we can simply give an instance of the Kripke class for the new coinductive tree and obtain a new Ticl logic.
@@ -24,10 +24,10 @@ Class Kripke (M: (Type -> Type) -> (Type -> Type) -> Type -> Type) (E B: Type ->
     (* - [ktrans] the transition relation over [M X * W] *)
     ktrans {X}: M E B X -> World E -> M E B X -> World E -> Prop;
 
-    (* - [ktrans] only if [not_done] *)
-    ktrans_not_done {X}: forall (t t': M E B X) (w w': World E),
+    (* - [ktrans] only if [is_live] *)
+    ktrans_is_live {X}: forall (t t': M E B X) (w w': World E),
       ktrans t w t' w' ->
-      not_done w;
+      is_live w;
   }.
 
 Declare Scope ticl_scope.
@@ -46,15 +46,15 @@ if there exists a model [m'] and a world [w'] such that [m] can step to [m'] fro
 Definition can_step `{Kripke M E B} {X} (m: M E B X) (w: World E): Prop :=
   exists m' w', | m,w |  ↦ | m',w' |.
 
-Lemma can_step_not_done `{Kripke M E B} {X}: forall (t: M E B X) w,
+Lemma can_step_is_live `{Kripke M E B} {X}: forall (t: M E B X) w,
     can_step t w ->
-    not_done w.
+    is_live w.
 Proof.
   intros.
   destruct H0 as (t' & w' & TR).
-  now apply ktrans_not_done in TR.
+  now apply ktrans_is_live in TR.
 Qed.
-Global Hint Resolve can_step_not_done: ticl.
+Global Hint Resolve can_step_is_live: ticl.
 
 (** [kripke_step next current] is [ktrans] with the successor first, the
     orientation [Acc]/[well_founded] expect. *)
@@ -81,7 +81,7 @@ Ltac ktrans_inv :=
   match goal with
   | [H: | ?t, ?w | ↦ | ?t', ?w' | |- can_step ?t ?w] =>
       exists t', w'; apply H
-  | [H: | ?t, ?w | ↦ | ?t', ?w' | |- not_done ?w] =>
-      apply ktrans_not_done with t t' w'; apply H
+  | [H: | ?t, ?w | ↦ | ?t', ?w' | |- is_live ?w] =>
+      apply ktrans_is_live with t t' w'; apply H
   end.
 Global Hint Extern 2 => ktrans_inv: ticl.

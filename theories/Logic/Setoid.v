@@ -266,11 +266,11 @@ Proof.
     - intros p t t' Heq w w' <-; rewrite !ticl_ret.
       split; intros (r & Hr & Han); exists r; split; auto.
       + refine (proj1 (@proper_ax_equ M E B K X meq Eqm KS
-          (fun _ w => not_done w) (fun _ => done_of r w)
+          (fun _ w => is_live w) (fun _ => done_of r w)
           _ _ _ _ Heq _ _ eq_refl) Han);
           unfold Proper, respectful; intros; subst; reflexivity.
       + refine (proj2 (@proper_ax_equ M E B K X meq Eqm KS
-          (fun _ w => not_done w) (fun _ => done_of r w)
+          (fun _ w => is_live w) (fun _ => done_of r w)
           _ _ _ _ Heq _ _ eq_refl) Han);
           unfold Proper, respectful; intros; subst; reflexivity.
     - intros b' q p IHp r IHr t t' Heq w w' <-; destruct q.

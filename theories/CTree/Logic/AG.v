@@ -65,7 +65,7 @@ Section BasicLemmas.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
-      + apply ticl_not_done in Hφ.
+      + apply ticl_is_live in Hφ.
         apply (can_step_brS c k y); eauto with ticl.
       + intros t' w' TR.
         apply ktrans_brS in TR as (y' & Heq & -> & Hd).
@@ -85,7 +85,7 @@ Section BasicLemmas.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
-      + apply ticl_not_done in Hφ.
+      + apply ticl_is_live in Hφ.
         apply can_step_step; eauto with ticl.
       + intros t' w' TR.
         apply ktrans_step in TR as (Heq & -> & Hd).
@@ -127,7 +127,7 @@ Section BasicLemmas.
     cdestruct H.
     destruct Hs as (t' & w' & TR).
     specialize (H _ _ TR).
-    apply ticl_not_done in Hp.
+    apply ticl_is_live in Hp.
     destruct Hp as [o].
     apply ktrans_done in TR as (-> & ?).
     rewrite H0 in H.
