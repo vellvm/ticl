@@ -135,34 +135,58 @@ Module ME.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.
-      rewrite bind_ret_l, sb_guard.
+      rewrite bind_ret_l, sbisim_guard.
       apply ret_ret; auto with ticl.
     Qed.
 
+    (** Popping logs the head: ask from [w], then receive at [Pas (Log h)]. *)
     Lemma anr_pop_cons: forall w h ts (φ : ticll (writerE T)),
-        not_done w ->
+        is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
-        <( {instr_prog CPop (h::ts)}, w |=R φ AN ret= {(ts, Some h)} {Obs (Log h) tt} )>.
+        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {instr_prog CPop (h::ts)}, w |=R φ AN (φ AN ret= {(ts, Some h)} {Act (Log h) tt}) )>.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_bind.
-      apply (an_log (b:=true)).
-      - rewrite bind_ret_l, sb_guard.
-        apply ret_ret; auto with ticl.
+      apply (an_log (b:=true)); auto.
       - now apply ticll_bind_l.
+      - now apply ticll_bind_l.
+      - rewrite bind_ret_l, sbisim_guard.
+        apply ret_ret; auto with ticl.
     Qed.
 
     Lemma aur_pop_cons: forall w h ts (φ : ticll (writerE T)),
-        not_done w ->
+        is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
-        <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Obs (Log h) tt} )>.
+        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Act (Log h) tt} )>.
     Proof.
       intros; unfold instr_prog; cbn.
-      cright.
-      apply (impl_auan_anau (b:=true) φ _ _ w).
-      cleft.
-      apply anr_pop_cons; auto with ticl.
+      unfold_trigger.
+      rewrite bind_bind.
+      apply (au_log (b:=true)); auto.
+      - now apply ticll_bind_l.
+      - now apply ticll_bind_l.
+      - cleft; rewrite bind_ret_l, sbisim_guard.
+        apply ret_ret; auto with ticl.
+    Qed.
+
+    (** Popping is one ask step, then [φ] until the head is received and returned. *)
+    Lemma axr_pop_cons: forall w h ts (φ : ticll (writerE T)),
+        is_active w ->
+        <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
+        <( {instr_prog CPop (h::ts)}, w |=R AX (φ AU ret= {(ts, Some h)} {Act (Log h) tt}) )>.
+    Proof.
+      intros; unfold instr_prog; cbn.
+      unfold_trigger.
+      rewrite bind_bind.
+      apply (an_log_ask_iff (b:=true)); auto; split.
+      - csplit; auto with ticl.
+      - apply (au_log_rcv_iff (b:=true)); right; split.
+        + now apply ticll_bind_l.
+        + cleft; rewrite bind_ret_l, sbisim_guard.
+          apply ret_ret; auto with ticl.
     Qed.
 
     Lemma axr_push: forall w x q,
@@ -171,7 +195,7 @@ Module ME.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.
-      rewrite bind_ret_l, sb_guard.
+      rewrite bind_ret_l, sbisim_guard.
       apply ret_ret; auto with ticl.
     Qed.
 
@@ -195,6 +219,20 @@ Module ME.
     Proof.
       unfold instr_prog; cbn; intros.
       eapply au_state_bind_r_eq; eauto with ticl.
+    Qed.
+
+    (** A first step, then until; the continuation takes over at the return. *)
+    Lemma ax_qprog_bind_r_eq {X Y} {b : bool}:
+      forall (h : CProg X) (k : X -> CProg Y) q q' (r : X) w w'
+        (φ : ticll (writerE T)) (ψ : ticl_at (writerE T) (Q * Y) b),
+        <( {instr_prog h q}, w |=R AX (φ AU ret= {(q', r)} w') )> ->
+        entails (Q * Y) b (Cu Q_A φ ψ) (instr_prog (k r) q') w' ->
+        entails (Q * Y) b (Cx Q_A (CNow (fun _ => True)) (Cu Q_A φ ψ)) (instr_prog (CBind h k) q) w.
+    Proof.
+      unfold instr_prog; cbn; intros.
+      rewrite interp_state_bind.
+      eapply (ax_au_bind_r (b:=b)); [eassumption |].
+      intros [q_ r_] w_ (Heq & <-); inv Heq; cbn; assumption.
     Qed.
 
     Lemma anr_qprog_bind_l{X Y}: forall (h: CProg X) (k: X -> CProg Y) q q' (r: X) w w' (φ : ticll (writerE T)) (ψ : ticlr (writerE T) (Q * Y)),
@@ -313,6 +351,33 @@ Module ME.
               entails (Q * unit) false φ (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
               entails (Q * option unit) true
                 <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>
+                (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
+      - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
+        ticl_normalize.
+        rewrite interp_state_bind.
+        eapply (ax_au_bind_r (b:=true)); [exact HR |].
+        intros [q_ r_] w'' (-> & Hd'' & HR').
+        apply (au_state_ret h_queueE q_ (b:=true)); apply ret_ret; eauto with ticl.
+    Qed.
+
+    (** [AG AF ψ] invariance lemma, uses [ag_af_state_iter] from [State.v] *)
+    Lemma agaf_qprog_invariance: forall (b: CProg (option unit)) R q w (ψ : ticll (writerE T)),
+        R q w ->
+        not_done w ->
+        (forall q w,
+            R q w ->
+            not_done w ->
+            <( {instr_prog (CUntilNone b) q}, w |=L AF ψ )> /\
+            <( {instr_prog b q}, w |=R AX (AF ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>) ->
+        <( {instr_prog (CUntilNone b) q}, w |=L AG AF ψ )>.
+    Proof.
+      unfold instr_prog; cbn.
+      intros.
+      eapply ag_af_state_iter with
+        (R:=fun 'tt (q : Q) (w : WorldW T) =>
+              entails (Q * unit) false <( AF ψ )> (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
+              entails (Q * option unit) true
+                <( AX (AF ret {fun '(q', r) w' => r = Some tt /\ not_done w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
       - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
         ticl_normalize.

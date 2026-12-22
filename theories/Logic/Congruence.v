@@ -383,15 +383,26 @@ Section TicllEquations.
   Infix "⋖" := (impl_ticl X false (K:=KMS)) (at level 58, left associativity).
   Infix "⩸" := (equiv_ticl X false (K:=KMS)) (at level 58, left associativity).
 
-  (** Unfold a [vis] formula into a [now] formula *)
-  Lemma equivl_vis_now: forall φ,
-      <( vis φ )> ⩸ <( now {fun w => exists Y (e: E Y) (v: Y), w = Obs e v /\ φ Y e v} )>.
+  (** Unfold an [act] formula into a [now] formula *)
+  Lemma equivl_act_now: forall φ,
+      <( act φ )> ⩸ <( now {fun w => exists Y (e: E Y) (v: Y), w = Act e v /\ φ Y e v} )>.
   Proof.
     intros; split; unfold impl_ticl; rewrite ?unfold_entails; cbn [entails_step].
     - intros * [[] Hd]; ddestruction Hd.
       split; [|constructor].
       exists Y, e, v; auto.
     - intros * [(Y & e & v & -> & Hφ) Hd]; split; auto with ticl.
+  Qed.
+
+  (** Unfold a [pas] formula into a [now] formula *)
+  Lemma equivl_pas_now: forall φ,
+      <( pas φ )> ⩸ <( now {fun w => exists Y (e: E Y), w = Pas e /\ φ Y e} )>.
+  Proof.
+    intros; split; unfold impl_ticl; rewrite ?unfold_entails; cbn [entails_step].
+    - intros * [[] Hd]; ddestruction Hd.
+      split; [|constructor].
+      exists Y, e; auto.
+    - intros * [(Y & e & -> & Hφ) Hd]; split; auto with ticl.
   Qed.
 
   (** [AU] either [q] holds or [p] holds and [p AU q] holds next *)

@@ -58,7 +58,7 @@ Section BasicLemmas.
     split; intros.
     - cdestruct H.
       assert(Hd: not_done w) by now apply can_step_not_done in Hs.
-      split; eauto with ticl.
+      split; [eauto with ticl|].
       intros y'.
       apply H, ktrans_brS; exists y'; eauto with ticl.
     - destruct H; csplit; eauto with ticl.
@@ -77,7 +77,7 @@ Section BasicLemmas.
     split; intros.
     - cdestruct H.
       assert(Hd: not_done w) by now apply can_step_not_done in Hs.
-      split; eauto with ticl.
+      split; [eauto with ticl|].
       apply H, ktrans_step; eauto with ticl.
     - destruct H; csplit; eauto with ticl.
       + apply can_step_step; apply ticl_not_done in H; eauto with ticl.
@@ -86,24 +86,36 @@ Section BasicLemmas.
         now rewrite Heq.
   Qed.
 
-  (** Visible events retain an explicit result inhabitant to witness progress. *)
-  Lemma an_vis: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (v: Y) w (phi: ticll E) (psi: ticl_at E X b),
+  (** A visible event first asks its question from an active world. *)
+  Lemma an_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      w (phi: ticll E) (psi: ticl_at E X b),
+      is_active w ->
       entails X b (Cx Q_A phi psi) (Vis e k) w <->
-        entails X false phi (Vis e k) w /\ (forall (v: Y), entails X b psi (k v) (Obs e v)).
+        entails X false phi (Vis e k) w /\ entails X b psi (Vis e k) (Pas e).
+  Proof.
+    intros * Ha; split; intros.
+    - cdestruct H; split; [eauto with ticl|].
+      apply H; apply ktrans_vis_ask; auto.
+    - destruct H; csplit; [exact H | now apply can_step_vis_ask |].
+      intros t' w' TR.
+      apply ktrans_vis_ask in TR as (-> & Heq); auto.
+      now rewrite Heq.
+  Qed.
+
+  (** A visible event that asked then receives any answer; the result type is
+      witnessed by an explicit inhabitant to guarantee progress. *)
+  Lemma an_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      (v: Y) (phi: ticll E) (psi: ticl_at E X b),
+      entails X b (Cx Q_A phi psi) (Vis e k) (Pas e) <->
+        entails X false phi (Vis e k) (Pas e) /\ (forall (v: Y), entails X b psi (k v) (Act e v)).
   Proof.
     split; intros.
-    - cdestruct H.
-      assert(Hd: not_done w) by now apply can_step_not_done in Hs.
-      split; eauto with ticl.
-      intros v'.
-      apply H, ktrans_vis; exists v'; eauto with ticl.
-    - destruct H; csplit; eauto with ticl.
-      + apply (can_step_vis e k v); eauto with ticl.
-        now apply ticl_not_done in H.
-      + intros t' w' TR.
-        apply ktrans_vis in TR as (v' & -> & Heq & Hd).
-        rewrite <- Heq; apply H0.
+    - cdestruct H; split; [eauto with ticl|].
+      intros v'; apply H; apply ktrans_vis_rcv; exists v'; auto.
+    - destruct H; csplit; [exact H | now apply (can_step_vis_rcv e k v) |].
+      intros t' w' TR.
+      apply ktrans_vis_rcv in TR as (v' & -> & Heq).
+      rewrite Heq; apply H0.
   Qed.
 
   (** Completion successors cannot satisfy a formula in either mode. *)
@@ -115,11 +127,9 @@ Section BasicLemmas.
     destruct Hs as (t' & w' & TR).
     specialize (H _ _ TR).
     assert (Hd: not_done w) by now apply ktrans_not_done in TR.
-    inv Hd.
-    - apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
-      apply ticl_not_done in H; inv H.
-    - apply ktrans_finish in TR as (-> & Heqt); rewrite Heqt in H.
-      apply ticl_not_done in H; inv H.
+    destruct Hd as [o].
+    apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
+    apply ticl_not_done in H; inv H.
   Qed.
 
 End BasicLemmas.

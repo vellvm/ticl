@@ -124,15 +124,22 @@ Module TiclNotations.
   Notation "'now' p" := (CNow p) (in custom ticl at level 74) : ticl_scope.
   Notation "'pure'" := (CNow (fun w => w = Pure))
     (in custom ticl at level 74) : ticl_scope.
-  Notation "'vis' R" := (CNow (vis_with R))
+  Notation "'act' R" := (CNow (act_with R))
     (in custom ticl at level 74) : ticl_scope.
-  Notation "'visW' R" :=
-    (CNow (vis_with (fun Y (pat : writerE _ Y) =>
+  Notation "'pas' R" := (CNow (pas_with R))
+    (in custom ticl at level 74) : ticl_scope.
+  Notation "'actW' R" :=
+    (CNow (act_with (fun Y (pat : writerE _ Y) =>
       match pat in writerE _ Y return Y -> Prop with
       | Log v => fun 'tt => R v
       end))) (in custom ticl at level 74) : ticl_scope.
+  Notation "'pasW' R" :=
+    (CNow (pas_with (fun Y (pat : writerE _ Y) =>
+      match pat with
+      | Log v => R v
+      end))) (in custom ticl at level 74) : ticl_scope.
   Notation "'ret' R" := (CRet R) (in custom ticl at level 74) : ticl_scope.
-  Notation "'ret=' r w" := (CRet (fun r' w' => r = r' /\ w = w'))
+  Notation "'ret=' r w" := (CRet (fun r' w' => r = r' /\ @eq (World _) w w'))
     (in custom ticl at level 74) : ticl_scope.
   Notation "⊤" := (CNow (fun _ => True)) (in custom ticl) : ticl_scope.
   Notation "⊥" := (CNow (fun _ => False)) (in custom ticl) : ticl_scope.

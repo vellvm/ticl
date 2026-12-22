@@ -29,8 +29,8 @@ Generalizable All Variables.
     The explicit universes keep the event codomain universe [v] separate from
     the state universe [u]: minimization would otherwise collapse them, and
     [get]/[put] (typed through ITree's monomorphic [-<]) could not be passed. *)
-Definition instr_stateE@{u v +|+} {Σ : Type@{u} } {B : Type -> Type} {X : Type}
-  (t: @ctree@{u _ v _ _ _} (stateE Σ) B X) (σ: Σ): ctreeW Σ B (Σ * X) :=
+Definition instr_stateE {Σ : Type} {B : Type -> Type} {X : Type}
+  (t: ctree (stateE Σ) B X) (σ: Σ): ctreeW Σ B (Σ * X) :=
   interp_state (h_stateW (B:=B)) t σ.
 
 Section InterpStateTicl.
@@ -39,14 +39,14 @@ Section InterpStateTicl.
   (** A trigger's administrative guard disappears under strong bisimulation. *)
   Lemma interp_state_trigger_bind {X Y} (e : E Y)
     (k : (W * Y)%type -> ctree F B X) (s : W) :
-    (interp_state h (CTree.trigger e : ctree E B Y) s >>= k) ~
+    (interp_state h (CTree.trigger e : ctree E B Y) s >>= k) ≃
     (h e s >>= k).
   Proof.
     rewrite interp_state_trigger.
     change (Monad.bind ?a ?b) with (CTree.bind a b).
     rewrite bind_bind.
-    apply sbisim_clo_bind_eq; [reflexivity | intro result].
-    rewrite bind_guard, sb_guard, bind_ret_l; reflexivity.
+    apply sbisim_clo_bind_eq; intro result.
+    rewrite bind_guard, sbisim_guard, bind_ret_l; reflexivity.
   Qed.
 
   (** [interp_state] applied on iteration, unfolds the iteration structure and commutes the interpretation inside the loop body. *)
@@ -66,38 +66,38 @@ Section InterpStateTicl.
 
   (** A visible branch interprets to a visible branch, up to administrative guards. *)
   Lemma interp_state_brS {X Y} (c: B Y) (k: Y -> ctree E B X) (s: W) :
-    interp_state h (BrS c k) s ~ BrS c (fun y => interp_state h (k y) s).
+    interp_state h (BrS c k) s ≃ BrS c (fun y => interp_state h (k y) s).
   Proof.
     rewrite interp_state_br.
-    change (Monad.bind (mbr c) ?f) with (CTree.bind (branch c : ctree F B Y) f).
+    change (Monad.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctree F B Y) f).
     rewrite bind_branch.
     apply sbisim_br_id; intros y.
-    rewrite sb_guard, interp_state_step.
-    apply sbisim_step; auto; apply sb_guard.
+    rewrite sbisim_guard, interp_state_step.
+    apply sbisim_step, sbisim_guard.
   Qed.
 
 End InterpStateTicl.
 
 (** [interp_state] applied on get, returns the state. *)
 Lemma interp_state_get {S B}: forall (s: S),
-  interp_state (h_stateW (B:=B)) (get : ctree (stateE S) B S) s ~ (Ret (s, s) : ctreeW S B (S * S)).
+  interp_state (h_stateW (B:=B)) (get : ctree (stateE S) B S) s ≃ (Ret (s, s) : ctreeW S B (S * S)).
 Proof.
   intros.
   unfold get; rewrite interp_state_trigger; cbn.
-  rewrite bind_ret_l, sb_guard.
+  rewrite bind_ret_l, sbisim_guard.
   reflexivity.
 Qed.
 
 (** [interp_state] applied on put, interprets the event and the state leaving behind a log event. *)
 Lemma interp_state_put {S B}: forall (s s': S),
-  interp_state (h_stateW (B:=B)) (put s' : ctree (stateE S) B unit) s ~ (log s' ;; Ret (s', tt) : ctreeW S B (S * unit)).
+  interp_state (h_stateW (B:=B)) (put s' : ctree (stateE S) B unit) s ≃ (log s' ;; Ret (s', tt) : ctreeW S B (S * unit)).
 Proof.
   intros.
   unfold put; rewrite interp_state_trigger; cbn.
   rewrite bind_bind.
   unfold log, CTree.trigger; rewrite ?bind_vis.
-  apply sbisim_vis_id; intros []; split; auto.
-  rewrite ?bind_ret_l, sb_guard.
+  apply sbisim_vis_id; [constructor | intros []; split; [|constructor]].
+  rewrite ?bind_ret_l, sbisim_guard.
   reflexivity.
 Qed.
 
@@ -125,13 +125,13 @@ Lemma interp_indexed_emit {A Sigma E B X}
   (a : A) (s : Sigma) (c : nat)
   (k : unit -> ctree (E +' writerE A) B X) :
   interp_state (h_sum other h_indexed)
-    ((CTree.trigger (inr1 (Log a)) : ctree (E +' writerE A) B unit) >>= k) (s,c) ~
+    ((CTree.trigger (inr1 (Log a)) : ctree (E +' writerE A) B unit) >>= k) (s,c) ≃
   (log (stamp a c);; interp_state (h_sum other h_indexed) (k tt) (s,S c)).
 Proof.
   rewrite interp_state_bind, interp_state_trigger; cbn.
   rewrite ?bind_bind.
   unfold log, CTree.trigger; rewrite ?bind_vis.
-  apply sbisim_vis_id; intros []; split; auto.
-  rewrite ?bind_ret_l, bind_guard, sb_guard, bind_ret_l; cbn.
+  apply sbisim_vis_id; [constructor | intros []; split; [|constructor]].
+  rewrite ?bind_ret_l, bind_guard, sbisim_guard, bind_ret_l; cbn.
   reflexivity.
 Qed.

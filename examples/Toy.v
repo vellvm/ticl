@@ -49,7 +49,7 @@ Module P25.
   (** StImp is deterministic: the branch signature [B] is arbitrary. *)
   Lemma toy_spec {B: Type -> Type}: forall cval N,
       let init := add c cval empty in
-      <( {instr_prog (B:=B) toy init}, {Obs (Log init) tt} |=L var c <= N \/ AF (var r >= N) )>.
+      <( {instr_prog (B:=B) toy init}, {Act (Log init) tt} |=L var c <= N \/ AF (var r >= N) )>.
   Proof.
     intros.
     assert (Hcr: c<>r) by (intro Hcontra; inv Hcontra).
@@ -59,9 +59,11 @@ Module P25.
       eapply var_le with cval; eauto with ticl; try lia.
     - cright. (* cval > N *)
       eapply (au_cprog_seq (suffix:=false)).
-      + eapply aur_cprog_assgn_eq; eauto with ticl; try lia.
+      + eapply aur_cprog_assgn_eq.
         * apply axr_cexp_const; eauto with ticl; try lia.
-        * csplit; eauto with ticl; try lia.
+        * auto with ticl.
+        * csplit; eauto with ticl.
+        * csplit; eauto with ticl.
       + eapply aul_cprog_while with (Ri:=fun ctx => assert1 c ctx (fun x => x <= cval)
                                                  /\ assert2 r c ctx (fun a b => a + b = cval))
                                     (f:=fun ctx => match lookup r ctx with
@@ -88,24 +90,32 @@ Module P25.
                ** (* n = 0, c = 1 *)
                  left.
                  eapply (au_cprog_seq (suffix:=false)).
-                 --- eapply aur_cprog_assgn_eq; eauto with ticl; try lia.
+                 --- eapply aur_cprog_assgn_eq.
                      +++ eapply axr_cexp_sub; eauto with ticl; try lia.
-                     +++ csplit; eauto with ticl; try lia.
+                     +++ auto with ticl.
+                     +++ csplit; eauto with ticl.
+                     +++ csplit; eauto with ticl.
                  --- eapply (au_cprog_assgn (suffix:=false)).
                      +++ eapply axr_cexp_add; eauto with ticl; try lia.
                          rewrite lookup_add_neq; eauto with ticl; try lia.
-                     +++ csplit; eauto with ticl; try lia.
+                     +++ auto with ticl.
+                     +++ csplit; eauto with ticl.
+                     +++ csplit; eauto with ticl.
                      +++ eapply var_ge with (vr+1); eauto with ticl; try lia.
                ** (* n = S n0, c > 1 *)
                  right.
                  eapply (au_cprog_seq (suffix:=true)).
-                 --- eapply aur_cprog_assgn_eq; eauto with ticl; try lia.
+                 --- eapply aur_cprog_assgn_eq.
                      +++ eapply axr_cexp_sub; eauto with ticl; try lia.
-                     +++ csplit; eauto with ticl; try lia.
-                 --- eapply (au_cprog_assgn (suffix:=true)); eauto with ticl; try lia.
+                     +++ auto with ticl.
+                     +++ csplit; eauto with ticl.
+                     +++ csplit; eauto with ticl.
+                 --- eapply (au_cprog_assgn (suffix:=true)).
                      +++ eapply axr_cexp_add; eauto with ticl; try lia.
                          rewrite lookup_add_neq; eauto with ticl; try lia.
-                     +++ csplit; eauto with ticl; try lia.
+                     +++ auto with ticl.
+                     +++ csplit; eauto with ticl.
+                     +++ csplit; eauto with ticl.
                      +++ apply ret_ret; [constructor |]; intuition.
                          *** apply assert1_add_neq; eauto with ticl; try lia.
                              apply assert1_add_eq; eauto with ticl; try lia.

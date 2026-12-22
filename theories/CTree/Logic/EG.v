@@ -25,25 +25,37 @@ Local Open Scope ctree_scope.
 Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
-  (** A visible event satisfies [EG φ] if and only if it satisfies [φ] and its continuation [k v] satisfies [EG φ] for some [v]. *)
-  Lemma eg_vis: forall {Y} (e: E Y) (k: Y -> ctree E B X) w (φ : ticll E),
-      (<( {Vis e k}, w |=L φ )> /\ exists v, <( {k v}, {Obs e v} |=L EG φ )>) <->
+  (** A visible event in an active world satisfies [EG φ] if and only if it satisfies [φ] and, having asked, satisfies [EG φ]. *)
+  Lemma eg_vis_ask: forall {Y} (e: E Y) (k: Y -> ctree E B X) w (φ : ticll E),
+      is_active w ->
+      (<( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |=L EG φ )>) <->
          <( {Vis e k}, w |=L EG φ )>.
+  Proof.
+    intros * Ha; ticl_normalize.
+    split; intros.
+    - destruct H as (Hφ & H).
+      csplit; [exact Hφ|].
+      exists (Vis e k), (Pas e); split; [apply ktrans_vis_ask; auto | exact H].
+    - cdestruct H.
+      split; [eauto with ticl|].
+      apply ktrans_vis_ask in TR as (-> & Heqt); auto.
+      now rewrite Heqt in H.
+  Qed.
+
+  (** A visible event that asked satisfies [EG φ] if and only if it satisfies [φ] and its continuation [k v] satisfies [EG φ] for some answer [v]. *)
+  Lemma eg_vis_rcv: forall {Y} (e: E Y) (k: Y -> ctree E B X) (φ : ticll E),
+      (<( {Vis e k}, {Pas e} |=L φ )> /\ exists v, <( {k v}, {Act e v} |=L EG φ )>) <->
+         <( {Vis e k}, {Pas e} |=L EG φ )>.
   Proof.
     ticl_normalize.
     split; intros.
     - destruct H as (Hφ & v & H).
-      csplit; eauto with ticl.
-      exists (k v), (Obs e v); split; eauto with ticl.
-      apply ticl_not_done in Hφ.
-      apply ktrans_vis.
-      exists v; split2; eauto with ticl.
+      csplit; [exact Hφ|].
+      exists (k v), (Act e v); split; [apply ktrans_vis_rcv; exists v; auto | exact H].
     - cdestruct H.
-      split; eauto with ticl.
-      apply ktrans_vis in TR as (v & -> & Heqt & ?).
-      rewrite <- Heqt in H.
-      exists v.
-      apply H.
+      split; [eauto with ticl|].
+      apply ktrans_vis_rcv in TR as (v & -> & Heqt).
+      rewrite Heqt in H; exists v; exact H.
   Qed.
 
   (** A visible branch satisfies [EG φ] if and only if it satisfies [φ] and its continuation [k y] satisfies [EG φ] for some [y]. *)
@@ -127,13 +139,10 @@ Section BasicLemmas.
     intros * H.
     cdestruct H.
     assert(Hd: not_done w) by now apply ticl_not_done in Hp.
-    inv Hd.
-    - apply ktrans_done in TR as (-> & Heqt).
-      rewrite Heqt in H.
-      now apply eg_stuck in H.
-    - apply ktrans_finish in TR as (-> & Heqt).
-      rewrite Heqt in H.
-      now apply eg_stuck in H.
+    destruct Hd as [o].
+    apply ktrans_done in TR as (-> & Heqt).
+    rewrite Heqt in H.
+    now apply eg_stuck in H.
   Qed.
 
 End BasicLemmas.

@@ -38,8 +38,10 @@ Generalizable All Variables.
       is_var c; destruct c; csplit
   | |- @entails ?M ?E ?B ?KMS ?X false <( pure )> ?t ?w =>
       change <( t, w |=L pure )>; rewrite ticl_pure
-  | |- @entails ?M ?E ?B ?KMS ?X false <( vis ?φ )> ?t ?w =>
-      change <( t, w |=L vis φ )>; rewrite ticl_vis; econstructor
+  | |- @entails ?M ?E ?B ?KMS ?X false <( act ?φ )> ?t ?w =>
+      change <( t, w |=L act φ )>; rewrite ticl_act; econstructor
+  | |- @entails ?M ?E ?B ?KMS ?X false <( pas ?φ )> ?t ?w =>
+      change <( t, w |=L pas φ )>; rewrite ticl_pas; econstructor
   | |- @entails ?M ?E ?B ?KMS ?X false (CNow ?φ) ?t ?w =>
       rewrite ticl_now
   | |- @entails ?M ?E ?B ?KMS ?X true (CRet ?φ) ?t ?w =>
@@ -79,8 +81,10 @@ Generalizable All Variables.
   match type of H with
   | @entails ?M ?E ?B ?KMS ?X false <( pure )> ?t ?w =>
       change <( t, w |=L pure )> in H; rewrite ticl_pure in H; destruct H; subst
-  | @entails ?M ?E ?B ?KMS ?X false <( vis ?φ )> ?t ?w =>
-      change <( t, w |=L vis φ )> in H; rewrite ticl_vis in H; ddestruction H
+  | @entails ?M ?E ?B ?KMS ?X false <( act ?φ )> ?t ?w =>
+      change <( t, w |=L act φ )> in H; rewrite ticl_act in H; ddestruction H
+  | @entails ?M ?E ?B ?KMS ?X false <( pas ?φ )> ?t ?w =>
+      change <( t, w |=L pas φ )> in H; rewrite ticl_pas in H; ddestruction H
   | @entails ?M ?E ?B ?KMS ?X false (CNow ?φ) ?t ?w =>
       rewrite ticl_now in H; destruct H
   | @entails ?M ?E ?B ?KMS ?X true (CRet ?φ) ?t ?w =>

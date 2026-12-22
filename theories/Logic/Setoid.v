@@ -308,3 +308,105 @@ Proof.
         (IHr t t' Heq w w eq_refl). }
   intros t t' Heq w; exact (Hall b φ t t' Heq w w eq_refl).
 Qed.
+
+(** * Configurations with the same successors *)
+(** [entails] observes only the world and the transitions out of a configuration,
+    so two models with the same successors in a world [w] satisfy the same
+    formulas in [w]. This is finer than a Kripke setoid: the models need not be
+    related in any other world. *)
+Section SameStep.
+  Context `{KMS: Kripke M E B} {X: Type}.
+
+  Definition same_step (t u: M E B X) (w: World E): Prop :=
+    forall t' w', |t, w| ↦ |t', w'| <-> |u, w| ↦ |t', w'|.
+
+  Lemma same_step_sym: forall t u w, same_step t u w -> same_step u t w.
+  Proof. intros * H t' w'; symmetry; apply H. Qed.
+
+  Definition same_step_closed (P: M E B X -> World E -> Prop): Prop :=
+    forall t u w, same_step t u w -> P t w -> P u w.
+
+  Lemma same_step_can_step: same_step_closed can_step.
+  Proof. intros t u w Hss (t' & w' & TR); exists t', w'; now apply Hss. Qed.
+
+  Lemma same_step_anc: forall p q, same_step_closed p -> same_step_closed (anc p q).
+  Proof.
+    intros p q Hp t u w Hss (Ht & Hs & Htr); split3.
+    - eapply Hp; eauto.
+    - eapply same_step_can_step; eauto.
+    - intros t' w' TR; apply Htr, Hss, TR.
+  Qed.
+
+  Lemma same_step_enc: forall p q, same_step_closed p -> same_step_closed (enc p q).
+  Proof.
+    intros p q Hp t u w Hss (Ht & t' & w' & TR & Hq); split.
+    - eapply Hp; eauto.
+    - exists t', w'; split; [now apply Hss | exact Hq].
+  Qed.
+
+  Lemma same_step_auc: forall p q, same_step_closed p -> same_step_closed q ->
+                              same_step_closed (auc p q).
+  Proof.
+    intros p q Hp Hq t u w Hss H; destruct H as [? ? Hr | ? ? Hn].
+    - apply MatchA; eapply Hq; eauto.
+    - apply StepA; eapply same_step_anc; eauto.
+  Qed.
+
+  Lemma same_step_euc: forall p q, same_step_closed p -> same_step_closed q ->
+                              same_step_closed (euc p q).
+  Proof.
+    intros p q Hp Hq t u w Hss H; destruct H as [? ? Hr | ? ? Hn].
+    - apply MatchE; eapply Hq; eauto.
+    - apply StepE; eapply same_step_enc; eauto.
+  Qed.
+
+  Lemma inf_closed_same_step: inf_closed same_step_closed.
+  Proof. intros T HT t u w Hss H R HR; exact (HT R HR t u w Hss (H R HR)). Qed.
+
+  (** Every element of the final chain of [agcF P] is closed under [same_step]. *)
+  Lemma agc_chain_same_step: forall P, same_step_closed P ->
+    forall (R: Chain (agcF P)), same_step_closed `R.
+  Proof.
+    intros P HP; apply tower.
+    - apply inf_closed_same_step.
+    - intros R HR; cbn; now apply same_step_anc.
+  Qed.
+
+  (** Every element of the final chain of [egcF P] is closed under [same_step]. *)
+  Lemma egc_chain_same_step: forall P, same_step_closed P ->
+    forall (R: Chain (egcF P)), same_step_closed `R.
+  Proof.
+    intros P HP; apply tower.
+    - apply inf_closed_same_step.
+    - intros R HR; cbn; now apply same_step_enc.
+  Qed.
+
+  Lemma entails_same_step: forall b (p: ticl_at E X b), same_step_closed (entails X b p).
+  Proof.
+    apply (@ticl_at_ind E X (fun b p => same_step_closed (entails X b p))).
+    - intros p t u w _ H; rewrite ticl_now in *; exact H.
+    - intros p t u w Hss H; rewrite ticl_ret in *.
+      destruct H as (x & Hp & Han); exists x; split; [exact Hp|].
+      eapply same_step_anc; eauto; now intros ? ? ? _.
+    - intros b q p IHp r IHr t u w Hss H; destruct q.
+      + rewrite ticl_au in *; eapply same_step_auc; eauto.
+      + rewrite ticl_eu in *; eapply same_step_euc; eauto.
+    - intros b q p IHp r IHr t u w Hss H; destruct q.
+      + rewrite ticl_an in *; destruct H as (Hp & Hs & Htr); split3.
+        * eapply IHp; eauto.
+        * eapply same_step_can_step; eauto.
+        * intros t' w' TR; apply Htr, Hss, TR.
+      + rewrite ticl_en in *; destruct H as (Hp & t' & w' & TR & Hr); split.
+        * eapply IHp; eauto.
+        * exists t', w'; split; [now apply Hss | exact Hr].
+    - intros q p IHp t u w Hss H; destruct q.
+      + rewrite unfold_entails_ag in *.
+        exact (agc_chain_same_step _ IHp (chain_gfp _) t u w Hss H).
+      + rewrite unfold_entails_eg in *.
+        exact (egc_chain_same_step _ IHp (chain_gfp _) t u w Hss H).
+    - intros b p IHp r IHr t u w Hss H; rewrite ticl_and in *.
+      destruct H; split; eauto.
+    - intros b p IHp r IHr t u w Hss H; rewrite ticl_or in *.
+      destruct H; [left | right]; eauto.
+  Qed.
+End SameStep.

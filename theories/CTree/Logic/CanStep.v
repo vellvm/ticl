@@ -85,26 +85,32 @@ Section CanStepCtrees.
   Qed.
   Hint Resolve can_step_guard: ticl.
   
-  (** A visible event can always step, if world [w] is not done. *)
-  Lemma can_step_vis{X Y}: forall (e: E Y) (k: Y -> ctree E B X) (v: Y) w,
-      can_step (Vis e k) w <-> not_done w.
+  (** A visible event can always ask its question, if world [w] is active. *)
+  Lemma can_step_vis_ask{X Y}: forall (e: E Y) (k: Y -> ctree E B X) w,
+      is_active w ->
+      can_step (Vis e k) w.
   Proof.
-    split; intros.
-    - destruct H as (t' & w' & TR).
-      eapply ktrans_not_done; eauto.
-    - exists (k v), (Obs e v).
-      apply ktrans_vis; exists v; auto.
+    intros; exists (Vis e k), (Pas e).
+    apply ktrans_vis_ask; auto.
   Qed.
-  Hint Resolve can_step_vis: ticl.
+  Hint Resolve can_step_vis_ask: ticl.
+
+  (** A visible event that asked can always receive an answer. *)
+  Lemma can_step_vis_rcv{X Y}: forall (e: E Y) (k: Y -> ctree E B X) (v: Y),
+      can_step (Vis e k) (Pas e).
+  Proof.
+    intros; exists (k v), (Act e v).
+    apply ktrans_vis_rcv; exists v; auto.
+  Qed.
+  Hint Resolve can_step_vis_rcv: ticl.
 
   (** A return can always step, if world [w] is not done. *)
   Lemma can_step_ret{X}: forall w (x: X),
     not_done w ->
     can_step (Ret x: ctree E B X) w.
   Proof.
-    intros; inv H.
-    - exists Stuck, (Done x); apply ktrans_done; auto.
-    - exists Stuck, (Finish e v x); apply ktrans_finish; auto.
+    intros; destruct H as [o].
+    exists Stuck, (Done o x); apply ktrans_done; auto.
   Qed.
   Hint Resolve can_step_ret: ticl.
 
@@ -165,28 +171,21 @@ Section CanStepCtrees.
     apply ticl_au in Hau.
     induction Hau.
     - apply ticl_ret in H as (x & HR & Hd & (t' & w' & TR') & Hdone).
-      specialize (Hdone _ _ TR'); inversion Hdone; subst.
-      + apply ktrans_to_done_inv in TR' as Hinv; destruct Hinv as (Heq & _).
-        right; exists x, (Done x); split2; eauto with ticl.
-        now rewrite <- Heq.
-      + apply ktrans_to_finish_inv in TR' as Hinv; destruct Hinv as (Heq & _).
-        right; exists x, (Finish e v x); split2; eauto with ticl.
-        now rewrite <- Heq.
+      specialize (Hdone _ _ TR') as Hdo; destruct Hdo as [o].
+      apply ktrans_to_done_inv in TR' as Hinv; destruct Hinv as (Heq & _).
+      right; exists x, (Done o x); split3; auto.
+      + now rewrite <- Heq.
+      + constructor; reflexivity.
     - (* StepA *)
       destruct H as (Hp & (t' & w' & TR') & Htr); clear H0.
-      pose proof TR' as TR_; cbn in TR_; ddestruction TR_.
-      + left; exists t', w; split; eauto with ticl.
-      + left; exists t', (Obs e v); split; eauto with ticl.
-      + exfalso.
-        specialize (Htr _ _ TR') as Hs.
-        inv Hs.
-        * apply ticl_ret in H0 as (? & _ & Hd & _); inversion Hd.
-        * destruct H0 as ((_ & Hd) & _); inversion Hd.
-      + exfalso.
-        specialize (Htr _ _ TR') as Hs.
-        inv Hs.
-        * apply ticl_ret in H0 as (? & _ & Hd & _); inversion Hd.
-        * destruct H0 as ((_ & Hd) & _); inversion Hd.
+      pose proof TR' as TR_.
+      apply ktrans_inv in TR_ as
+          [(Hd & -> & _) | [(? & ? & ? & _ & -> & _)
+                           | [(? & ? & ? & ? & _ & -> & _) | (x & Hdo & _)]]];
+        [left; do 2 eexists; split; [exact TR' | auto with ticl] ..|].
+      exfalso; destruct Hdo as [o].
+      specialize (Htr _ _ TR') as Hs.
+      assert (Hnd: not_done (Done o x)) by (eapply (ticl_not_done Y true t' _ (Cu Q_A _ (CRet R))); apply ticl_au; exact Hs); inv Hnd.
   Qed.
   Hint Resolve can_step_bind_r: ticl.
 
@@ -247,21 +246,21 @@ End CanStepInterp.
 Section CanStepLog.
   Context {S X: Type} {B: Type -> Type}.
   Lemma can_step_log: forall (s: S) (w: World (writerE S)),
-      not_done w ->
+      is_active w ->
       can_step (M:=ctree) (B:=B) (log s) w.
   Proof.
     intros.
     unfold log, CTree.trigger.
-    apply can_step_vis; auto.
+    apply can_step_vis_ask; auto.
   Qed.
   Lemma can_step_log_bind: forall (s: S) (w: World (writerE S)) (t: ctreeW S B X),
-      not_done w ->
+      is_active w ->
       can_step (M:=ctree) (log s ;; t) w.
   Proof.
     intros.
-    apply can_step_bind_l with (Ret tt) (Obs (Log s) tt); auto with ticl.
+    apply can_step_bind_l with (log s) (Pas (Log s)); auto with ticl.
     unfold log, CTree.trigger.
-    apply ktrans_vis; exists tt; auto.
+    apply ktrans_vis_ask; auto.
   Qed.
 End CanStepLog.
 
@@ -285,59 +284,73 @@ Qed.
 Section CTreeRet.
   Context {E B: Type -> Type} {X: Type}.
 
-  (** Every transition returning [x] has label [val x] and residual [Stuck]. *)
-  Local Lemma trans_done_eq_inv: forall (t t': ctree E B X) w (x: X) l,
-      not_done w ->
+  (** In an active world every transition is a Kripke step, so a configuration
+      whose steps all return [x] only has [val x] transitions. *)
+  Local Lemma trans_done_eq_inv: forall (t: ctree E B X) w (x: X) l s,
+      is_active w ->
       (forall t' w', |t, w| ↦ |t', w'| -> done_eq x w') ->
-      trans l t t' ->
-      l = val x /\ t' ≅ Stuck.
+      trans l t s ->
+      l = val x /\ Seq s (α Stuck).
   Proof.
-    intros * Hd Htr TR.
-    destruct l as [| Y e v | Y y].
-    - exfalso; specialize (Htr t' w (KtransTau _ _ _ Hd TR)); inv Hd; inv Htr.
-    - exfalso; specialize (Htr t' (Obs e v) (KtransObs _ _ _ _ _ Hd TR)); inv Htr.
-    - pose proof (trans_val_invT TR) as HXY; subst Y.
-      pose proof (trans_val_inv TR) as Heq.
-      inv Hd.
-      + specialize (Htr t' (Done y) (KtransDone _ _ _ TR)); inv Htr.
-        match goal with [HH: existT _ _ _ = existT _ _ _ |- _] => dependent destruction HH end; auto.
-      + specialize (Htr t' (Finish e v y) (KtransFinish _ _ _ _ _ TR)); inv Htr.
-        match goal with [HH: existT _ _ _ = existT _ _ _ |- _] => dependent destruction HH end; auto.
+    intros * Ha Htr TR.
+    destruct (is_active_not_done _ Ha) as [o].
+    destruct l as [| Y e | Y e v | y].
+    - exfalso; pose proof (trans_τ_inv TR) as (u & Hu); rewrite Hu in TR.
+      specialize (Htr u _ (ktrans_tau _ _ _ (NotDone o) TR)); inv Htr.
+    - exfalso; pose proof (trans_ask_inv TR) as (g & Hg); rewrite Hg in TR.
+      specialize (Htr (Vis e g) (Pas e) ltac:(eapply ktrans_ask; eauto; reflexivity)); inv Htr.
+    - exfalso; eapply trans_rcv_active_inv, TR.
+    - pose proof (trans_val_inv' TR) as Hs; rewrite Hs in TR.
+      specialize (Htr Stuck (Done o y) ltac:(eapply ktrans_val; [constructor | exact TR])).
+      dependent destruction Htr; auto.
   Qed.
 
+  (** In an active world, [ret R] is strong bisimilarity to [Ret x]. *)
   Lemma ret_sbisim: forall (t: ctree E B X) w (R: X -> World E -> Prop),
+      is_active w ->
       <( t, w |=R ret R )> ->
-      exists x, R x w /\ t ~ (Ret x : ctree E B X).
+      exists x, R x w /\ t ≃ (Ret x : ctree E B X).
   Proof.
-    intros * H.
+    intros * Ha H.
     apply ticl_ret in H as (x & HR & Hd & Hs & Htr).
     exists x; split; auto.
     assert (Htr': forall t' w', |t, w| ↦ |t', w'| -> done_eq (E:=E) x w').
     { intros t' w' TR; specialize (Htr t' w' TR).
       unfold done_eq; inversion Htr; now constructor. }
     clear Htr HR R.
-    step; split; cbn.
+    unfold sbisimT; step; split; cbn.
     - (* t simulates Ret x *)
-      intros l t' TR.
-      destruct (trans_done_eq_inv _ _ _ _ _ Hd Htr' TR) as (-> & Heq).
-      exists (val x), Stuck; split2; auto.
+      intros l s TR.
+      destruct (trans_done_eq_inv _ _ _ _ _ Ha Htr' TR) as (-> & Heq).
+      exists (val x), (α Stuck); split3.
       + apply trans_ret.
       + now rewrite Heq.
+      + now constructor.
     - (* Ret x simulates t *)
       intros l u' TR.
-      apply trans_ret_inv in TR as (Hequ & ->).
-      destruct Hs as (t' & w' & TRk).
-      assert (TRv: trans (val x) t t').
-      { cbn in TRk; ddestruction TRk.
-        - exfalso; specialize (Htr' t' w (KtransTau _ _ _ H H0)); inv H; inv Htr'.
-        - exfalso; specialize (Htr' t' (Obs e v) (KtransObs _ _ _ _ _ H H0)); inv Htr'.
-        - specialize (Htr' t' (Done x0) (KtransDone _ _ _ H)); inv Htr'.
-          match goal with [HH: existT _ _ _ = existT _ _ _ |- _] => dependent destruction HH end; auto.
-        - specialize (Htr' t' (Finish e v x0) (KtransFinish _ _ _ _ _ H)); inv Htr'.
-          match goal with [HH: existT _ _ _ = existT _ _ _ |- _] => dependent destruction HH end; auto. }
-      exists (val x), t'; split2; auto.
-      pose proof (trans_val_inv TRv) as Heq.
+      apply trans_ret_inv' in TR as (Hequ & ->).
+      destruct Hs as (t' & w' & l & s & s' & Hk & TR & _).
+      destruct Hk as [| ? e ? _]; [|inv Ha].
+      destruct (trans_done_eq_inv _ _ _ _ _ Ha Htr' TR) as (-> & Heq).
+      exists (val x), s'; split3; auto.
       now rewrite Heq, Hequ.
+  Qed.
+
+  (** [ret R] in any world: binding a tree that returns [x] steps like the continuation at [x]. *)
+  Lemma ret_same_step: forall (t: ctree E B X) w (R: X -> World E -> Prop),
+      <( t, w |=R ret R )> ->
+      exists x, R x w /\ forall Y (k: X -> ctree E B Y), same_step (x <- t ;; k x) (k x) w.
+  Proof.
+    intros * H.
+    apply ticl_ret in H as (x & HR & Hd & (t0 & w0 & TR0) & Htr).
+    exists x; split; auto; intros Y k t' w'; split; intro TR.
+    - apply ktrans_bind_inv in TR as [(t1 & TR1 & Hd1 & _) | (y & w_ & TR1 & Hy & TRk)].
+      + apply Htr in TR1; destruct TR1; inv Hd1.
+      + apply Htr in TR1; destruct TR1; dependent destruction Hy; exact TRk.
+    - pose proof (Htr _ _ TR0) as Hdo; destruct Hdo as [o].
+      apply ktrans_to_done_inv in TR0 as Hinv; destruct Hinv as (Heq & _).
+      rewrite Heq in TR0.
+      eapply ktrans_bind_r; [exact TR0 | constructor; reflexivity | exact TR].
   Qed.
 
   (** [Ret x] itself satisfies [ret R] in every not-done world. *)
@@ -350,16 +363,15 @@ Section CTreeRet.
     apply ticl_ret; exists x; split; [exact HR|]; split; [exact Hd|]; split.
     - now apply can_step_ret.
     - intros t' w' TR.
-      inv Hd.
-      + apply ktrans_done in TR as (-> & _); now constructor.
-      + apply ktrans_finish in TR as (-> & _); now constructor.
+      destruct Hd as [o].
+      apply ktrans_done in TR as (-> & _); now constructor.
   Qed.
 
   (** [ret] is invariant under strong bisimulation; in particular under [Guard]. *)
   Lemma ret_guard: forall (t: ctree E B X) w (R: X -> World E -> Prop),
       <( {Guard t}, w |=R ret R )> <-> <( t, w |=R ret R )>.
   Proof.
-    intros; ticl_normalize; now rewrite sb_guard.
+    intros; ticl_normalize; now rewrite sbisim_guard.
   Qed.
 
   (** A hidden branch whose every branch returns exactly [x] returns [x]. *)
@@ -382,7 +394,7 @@ Section CTreeRet.
 End CTreeRet.
 
 #[global] Hint Resolve
-  can_step_br can_step_brS can_step_step can_step_guard can_step_vis can_step_ret
+  can_step_br can_step_brS can_step_step can_step_guard can_step_vis_ask can_step_vis_rcv can_step_ret
   can_step_stuck can_step_bind_l can_step_bind_r can_step_iter
   can_step_state_bind_l can_step_state_bind_r can_step_state_iter
   can_step_log can_step_log_bind: ticl.

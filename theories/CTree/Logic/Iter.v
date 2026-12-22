@@ -42,11 +42,11 @@ Section IterLemmas.
   Lemma au_family_wf {X I b} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (Rv: relation (I * World E))
     (phi: ticll E) (psi: ticl_at E X b) :
-    (forall i, T i ~ Body i) -> well_founded Rv ->
+    (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
       auc (entails X false phi)
         (fun t z => entails X b psi t z \/
-          exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ~ T j)
+          exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ≃ T j)
         (Body i) w) ->
     forall i w, Inv i w -> entails X b (Cu Q_A phi psi) (T i) w.
   Proof.
@@ -66,11 +66,11 @@ Section IterLemmas.
   Lemma eu_family_wf {X I b} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (Rv: relation (I * World E))
     (phi: ticll E) (psi: ticl_at E X b) :
-    (forall i, T i ~ Body i) -> well_founded Rv ->
+    (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
       euc (entails X false phi)
         (fun t z => entails X b psi t z \/
-          exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ~ T j)
+          exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ≃ T j)
         (Body i) w) ->
     forall i w, Inv i w -> entails X b (Cu Q_E phi psi) (T i) w.
   Proof.
@@ -127,11 +127,11 @@ Section IterLemmas.
       cutpoint; a silent guard-only or fork-only cycle is not sufficient. *)
   Lemma ag_family {X I} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (phi: ticll E) :
-    (forall i, T i ~ Body i) ->
+    (forall i, T i ≃ Body i) ->
     (forall i w, Inv i w ->
       anc (entails X false phi)
         (auc (entails X false phi)
-          (fun t z => (exists j, Inv j z /\ t ~ T j) \/
+          (fun t z => (exists j, Inv j z /\ t ≃ T j) \/
             agc (entails X false phi) t z)) (Body i) w) ->
     forall i w, Inv i w -> entails X false (Cg Q_A phi) (T i) w.
   Proof.
@@ -150,11 +150,11 @@ Section IterLemmas.
 
   Lemma eg_family {X I} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (phi: ticll E) :
-    (forall i, T i ~ Body i) ->
+    (forall i, T i ≃ Body i) ->
     (forall i w, Inv i w ->
       enc (entails X false phi)
         (euc (entails X false phi)
-          (fun t z => (exists j, Inv j z /\ t ~ T j) \/
+          (fun t z => (exists j, Inv j z /\ t ≃ T j) \/
             egc (entails X false phi) t z)) (Body i) w) ->
     forall i w, Inv i w -> entails X false (Cg Q_E phi) (T i) w.
   Proof.
@@ -248,7 +248,7 @@ Section IterLemmas.
               exists i' : I, lr = inl i' /\ Ri i' w' /\ Rv i' i).
       + exact Hret.
       + intros lr w' (j & -> & Hi' & Hv).
-        rewrite sb_guard.
+        rewrite sbisim_guard.
         apply HindWf; auto with ticl.
   Qed.
 
@@ -267,7 +267,7 @@ Section IterLemmas.
       (R:=fun lr w => exists i', lr = inl i' /\ R i' w).
     - exact Hbody.
     - intros ? ? (i' & -> & HR).
-      rewrite sb_guard; now apply Hnext.
+      rewrite sbisim_guard; now apply Hnext.
   Qed.
 
   (** Split liveness between an established region and a decreasing continuation. *)
@@ -344,7 +344,7 @@ Section IterLemmas.
             Rv (j, w') (s, z)).
       + exact Hret.
       + intros lr w' (j & -> & Hd' & Hj & Hv).
-        rewrite sb_guard.
+        rewrite sbisim_guard.
         eapply (IH (j, w') Hv j w' eq_refl); eauto.
   Qed.
 
@@ -403,7 +403,7 @@ Section IterLemmas.
     - now apply Hbody.
     - intros [s' | r] w' Hret.
       + destruct Hret as [Hinv' Hv].
-        rewrite sb_guard.
+        rewrite sbisim_guard.
         eapply (IH (s', w') Hv s' w' eq_refl); eauto.
       + destruct q; cleft; exact Hret.
   Qed.
@@ -470,7 +470,7 @@ Section IterLemmas.
                  (fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0)).
         * now apply H'. 
         * intros [l | r] w_ (? & Hinv & HR'); inv Hinv.
-          rewrite sb_guard. 
+          rewrite sbisim_guard. 
           apply CIH; auto with ticl.
       + (* [k x] returns *)        
         specialize (H' _ _ TRt0) as HAN.
@@ -511,7 +511,7 @@ Section IterLemmas.
                  (fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0)).
         * now apply H0'. 
         * intros [l | r] w_ (? & Hinv & HR); inv Hinv.          
-          rewrite sb_guard.
+          rewrite sbisim_guard.
           apply CIH; auto with ticl.
   Qed.
 

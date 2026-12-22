@@ -147,7 +147,7 @@ Module HeapImp.
         state; a matching CAS logs even when the value is unchanged, while a
         mismatching CAS returns without logging. *)
     Lemma instr_heapimp_alloc_zero (m : Mem) :
-      instr_stateE (h_heapimp _ (HAlloc 0)) m ~
+      instr_stateE (h_heapimp _ (HAlloc 0)) m ≃
         (log m;; Ret (m, fresh_addr (heap m)) : ctreeW Mem B (Mem * nat)).
     Proof.
       destruct m as [s h].
@@ -160,7 +160,7 @@ Module HeapImp.
     Qed.
 
     Lemma instr_heapimp_free a (m : Mem) :
-      instr_stateE (h_heapimp _ (HFree a)) m ~
+      instr_stateE (h_heapimp _ (HFree a)) m ≃
         (log (free_heap a m);; Ret (free_heap a m, tt) : ctreeW Mem B (Mem * unit)).
     Proof.
       unfold h_heapimp, instr_stateE.
@@ -169,7 +169,7 @@ Module HeapImp.
     Qed.
 
     Lemma instr_heapimp_write a v (m : Mem) :
-      instr_stateE (h_heapimp _ (HWrite a v)) m ~
+      instr_stateE (h_heapimp _ (HWrite a v)) m ≃
         (log (update_heap a v m);; Ret (update_heap a v m, tt) : ctreeW Mem B (Mem * unit)).
     Proof.
       unfold h_heapimp, instr_stateE.
@@ -179,7 +179,7 @@ Module HeapImp.
 
     Lemma instr_heapimp_cas_success a expected desired (m : Mem) :
       lookup a (heap m) = Some expected ->
-      instr_stateE (h_heapimp _ (HCAS a expected desired)) m ~
+      instr_stateE (h_heapimp _ (HCAS a expected desired)) m ≃
         (log (update_heap a desired m);; Ret (update_heap a desired m, true) : ctreeW Mem B (Mem * bool)).
     Proof.
       intros Lookup.
@@ -193,7 +193,7 @@ Module HeapImp.
 
     Lemma instr_heapimp_cas_failure a actual expected desired (m : Mem) :
       lookup a (heap m) = Some actual -> actual <> expected ->
-      instr_stateE (h_heapimp _ (HCAS a expected desired)) m ~ (Ret (m, false) : ctreeW Mem B (Mem * bool)).
+      instr_stateE (h_heapimp _ (HCAS a expected desired)) m ≃ (Ret (m, false) : ctreeW Mem B (Mem * bool)).
     Proof.
       intros Lookup Hne.
       unfold h_heapimp, instr_stateE.
@@ -380,7 +380,7 @@ Module HeapImp.
 
   (** TICL observation: memory satisfies a heapprop *)
   Notation "'obs' p" :=
-    (CNow (vis_with (fun Y (pat : writerE _ Y) =>
+    (CNow (act_with (fun Y (pat : writerE _ Y) =>
                        match pat in writerE _ Y return Y -> Prop with
                        | Log mem => fun 'tt => p mem
                        end)))
@@ -398,19 +398,19 @@ Module HeapImp.
     (** Utility lemmas *)
     Lemma var_eq{X}: forall (p: ctreeW Mem B X) c v m,
         lookup c (store m) = Some v ->      
-        <( p, {Obs (Log m) tt} |=L obs <p{ c =? v }> )>.
+        <( p, {Act (Log m) tt} |=L obs <p{ c =? v }> )>.
     Proof.
       intros.
-      apply ticl_vis; eauto with ticl. 
+      apply ticl_act; eauto with ticl. 
     Qed.
 
     Lemma var_ge{X}: forall (p: ctreeW Mem B X) c v v' m,
         v' >= v ->
         lookup c (store m) = Some v' ->
-        <( p, {Obs (Log m) tt} |=L obs <p{ c >=? v }> )>.
+        <( p, {Act (Log m) tt} |=L obs <p{ c >=? v }> )>.
     Proof.
       intros.
-      apply ticl_vis; eauto with ticl.
+      apply ticl_act; eauto with ticl.
       constructor.
       exists v'; intuition.
     Qed.
@@ -418,10 +418,10 @@ Module HeapImp.
     Lemma var_le{X}: forall (p: ctreeW Mem B X) c v v' m,
         v' <= v ->
         lookup c (store m) = Some v' ->
-        <( p, {Obs (Log m) tt} |=L obs <p{ c <=? v }> )>.
+        <( p, {Act (Log m) tt} |=L obs <p{ c <=? v }> )>.
     Proof.
       intros.
-      apply ticl_vis; eauto with ticl.
+      apply ticl_act; eauto with ticl.
       constructor.
       exists v'; intuition.
     Qed.
@@ -511,8 +511,10 @@ Module HeapImp.
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
         let mem' := update_store x r mem in
         entails (Mem * nat) true (CRet (fun y z => (mem, r) = y /\ w = z)) (instr_exp a mem) w ->
+        is_active w ->
         entails unit false φ (log mem') w ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Obs (Log mem') tt) ->
+        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Act (Log mem') tt) ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ x := a }> mem) w.
     Proof.
       unfold instr_prog, instr_exp.
@@ -520,8 +522,7 @@ Module HeapImp.
       eapply (au_state_bind_r_eq _ _ (b:=b)).
       - cleft; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=b)).
-        + apply ticl_not_done in H0 as Hd.
-          cleft; apply axr_get; eauto with ticl.
+        + cleft; apply axr_get; eauto with ticl.
         + apply (au_put _ (b:=b)); eauto with ticl.
     Qed.
 
@@ -532,8 +533,10 @@ Module HeapImp.
         let mem' := update_heap addr val mem in
         entails (Mem * nat) true (CRet (fun y z => (mem, addr) = y /\ w = z)) (instr_exp ae mem) w ->
         entails (Mem * nat) true (CRet (fun y z => (mem, val) = y /\ w = z)) (instr_exp ve mem) w ->
+        is_active w ->
         entails unit false φ (log mem') w ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Obs (Log mem') tt) ->
+        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Act (Log mem') tt) ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapWrite ae ve) mem) w.
     Proof.
       unfold instr_prog, instr_exp.
@@ -543,8 +546,7 @@ Module HeapImp.
       - eapply (au_state_bind_r_eq _ _ (b:=b)).
         + cleft; eauto with ticl.
         + eapply (au_state_bind_r_eq _ _ (b:=b)).
-          * apply ticl_not_done in H1 as Hd.
-            cleft; apply axr_get; eauto with ticl.
+          * cleft; apply axr_get; eauto with ticl.
           * apply (au_put _ (b:=b)); eauto with ticl.
     Qed.
 
@@ -554,8 +556,10 @@ Module HeapImp.
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
         let mem' := free_heap addr mem in
         entails (Mem * nat) true (CRet (fun y z => (mem, addr) = y /\ w = z)) (instr_exp ae mem) w ->
+        is_active w ->
         entails unit false φ (log mem') w ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Obs (Log mem') tt) ->
+        entails unit false φ (log mem') (Pas (Log mem')) ->
+        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Act (Log mem') tt) ->
         entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapFree ae) mem) w.
     Proof.
       unfold instr_prog, instr_exp.
@@ -563,8 +567,7 @@ Module HeapImp.
       eapply (au_state_bind_r_eq _ _ (b:=b)).
       - cleft; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=b)).
-        + apply ticl_not_done in H0 as Hd.
-          cleft; apply axr_get; eauto with ticl.
+        + cleft; apply axr_get; eauto with ticl.
         + apply (au_put _ (b:=b)); eauto with ticl.
     Qed.
     
@@ -659,30 +662,30 @@ Module HeapImp.
         to the level of HeapImp programs. *)
     Theorem aul_cprog_while mem (t: CProg) Ri f c (φ ψ : ticllW Mem):
       Ri mem ->
-      <( {instr_comp c mem}, {Obs (Log mem) tt} |=R ret={(mem, true)} {Obs (Log mem) tt} )> ->
+      <( {instr_comp c mem}, {Act (Log mem) tt} |=R ret={(mem, true)} {Act (Log mem) tt} )> ->
       (forall mem,
           Ri mem ->        
-          exists (b: bool), <( {instr_comp c mem}, {Obs (Log mem) tt} |=R ret={(mem, b)} {Obs (Log mem) tt} )> /\
+          exists (b: bool), <( {instr_comp c mem}, {Act (Log mem) tt} |=R ret={(mem, b)} {Act (Log mem) tt} )> /\
             if b then
-              <( {instr_prog t mem}, {Obs (Log mem) tt} |=L φ AU ψ )> \/ 
-                <( {instr_prog t mem}, {Obs (Log mem) tt} |=R φ AU ret {fun '(mem', _) w' =>
-                                              w' = Obs (Log mem') tt /\ Ri mem' /\ f mem' < f mem} )>
+              <( {instr_prog t mem}, {Act (Log mem) tt} |=L φ AU ψ )> \/ 
+                <( {instr_prog t mem}, {Act (Log mem) tt} |=R φ AU ret {fun '(mem', _) w' =>
+                                              w' = Act (Log mem') tt /\ Ri mem' /\ f mem' < f mem} )>
             else
-              <( {Ret (mem, inr unit tt): ctreeW Mem B (Mem * (unit + unit))}, {Obs (Log mem) tt} |=L ψ )>) ->
-        <( {instr_prog <{ while c do t done }> mem}, {Obs (Log mem) tt} |=L φ AU ψ )>.
+              <( {Ret (mem, inr unit tt): ctreeW Mem B (Mem * (unit + unit))}, {Act (Log mem) tt} |=L ψ )>) ->
+        <( {instr_prog <{ while c do t done }> mem}, {Act (Log mem) tt} |=L φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp.
       intros HR Hb H.
       eapply au_state_iter_prefix_nat with
         (Ri:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
-               w = Obs (Log mem) tt /\
+               w = Act (Log mem) tt /\
                exists (b: bool),
                  entails (Mem * bool) true (CRet (fun y z => (mem, b) = y /\ w = z)) (instr_stateE (cdenote_comp c) mem) w /\
                    if b then
                      entails (Mem * unit) false (Cu Q_A φ ψ) (instr_stateE (cdenote_prog t) mem) w \/
                        entails (Mem * unit) true
                          (Cu Q_A φ (CRet (fun '(mem', _) w' =>
-                           w' = Obs (Log mem') tt /\ Ri mem' /\ f mem' < f mem)))
+                           w' = Act (Log mem') tt /\ Ri mem' /\ f mem' < f mem)))
                          (instr_stateE (cdenote_prog t) mem) w
                    else
                      entails (Mem * (unit + unit)) false ψ (Ret (mem, inr unit tt): ctreeW Mem B (Mem * (unit + unit))) w)
@@ -698,7 +701,7 @@ Module HeapImp.
           * right.
             eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
             -- cleft; eauto with ticl.
-            -- eapply (au_state_bind_r _ _ (b:=true)) with (R:=fun _ mem'0 w' => w' = Obs (Log mem'0) tt /\ Ri mem'0 /\ f mem'0 < f mem'); eauto with ticl.
+            -- eapply (au_state_bind_r _ _ (b:=true)) with (R:=fun _ mem'0 (w': World _) => w' = Act (Log mem'0) tt /\ Ri mem'0 /\ f mem'0 < f mem'); eauto with ticl.
                intros [] mem_ w_ (-> & HR_ & Hf).
                destruct (H _ HR_) as (b_ & Hb_ & HR'_).
                apply (au_state_ret _ _ (b:=true)), ret_ret; eauto with ticl.
@@ -716,36 +719,36 @@ Module HeapImp.
     Theorem aur_cprog_while_termination mem (t: CProg) Ri f c
         (φ : ticllW Mem) (ψ : ticlrW Mem (Mem * unit)) b:
         Ri mem ->
-        <( {instr_comp c mem}, {Obs (Log mem) tt} |=R ret={(mem, b)} {Obs (Log mem) tt} )> ->
+        <( {instr_comp c mem}, {Act (Log mem) tt} |=R ret={(mem, b)} {Act (Log mem) tt} )> ->
         (forall mem,
             Ri mem ->
-            exists (b: bool), <( {instr_comp c mem}, {Obs (Log mem) tt} |=R ret={(mem, b)} {Obs (Log mem) tt} )> /\
+            exists (b: bool), <( {instr_comp c mem}, {Act (Log mem) tt} |=R ret={(mem, b)} {Act (Log mem) tt} )> /\
             if b then
-              <( {instr_prog t mem}, {Obs (Log mem) tt} |=R φ AU ret {fun '(mem', _) w' => w' = Obs (Log mem') tt /\ Ri mem' /\ f mem' < f mem} )>
+              <( {instr_prog t mem}, {Act (Log mem) tt} |=R φ AU ret {fun '(mem', _) w' => w' = Act (Log mem') tt /\ Ri mem' /\ f mem' < f mem} )>
             else
-              <( {Ret (mem, tt): ctreeW Mem B (Mem * unit)}, {Obs (Log mem) tt} |=R ψ )>) ->
-        <( {instr_prog <{ while c do t done }> mem}, {Obs (Log mem) tt} |=R φ AU ψ )>.
+              <( {Ret (mem, tt): ctreeW Mem B (Mem * unit)}, {Act (Log mem) tt} |=R ψ )>) ->
+        <( {instr_prog <{ while c do t done }> mem}, {Act (Log mem) tt} |=R φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; intros.
       eapply (au_state_iter_nat _ _ (b:=true)) with
         (Ri:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
-               w = Obs (Log mem) tt /\
+               w = Act (Log mem) tt /\
                exists b : bool,
-                 entails (Mem * bool) true (CRet (fun y z => (mem, b) = y /\ Obs (Log mem) tt = z)) (instr_stateE (cdenote_comp c) mem) (Obs (Log mem) tt) /\
+                 entails (Mem * bool) true (CRet (fun y z => (mem, b) = y /\ @eq (World _) (Act (Log mem) tt) z)) (instr_stateE (cdenote_comp c) mem) (Act (Log mem) tt) /\
                    (if b
                     then
                       entails (Mem * unit) true
                         (Cu Q_A φ (CRet (fun '(mem', _) w' =>
-                          w' = Obs (Log mem') tt /\ Ri mem' /\ f mem' < f mem)))
-                        (instr_stateE (cdenote_prog t) mem) (Obs (Log mem) tt)
-                    else entails (Mem * unit) true ψ (Ret (mem, tt): ctreeW Mem B (Mem * unit)) (Obs (Log mem) tt)))
+                          w' = Act (Log mem') tt /\ Ri mem' /\ f mem' < f mem)))
+                        (instr_stateE (cdenote_prog t) mem) (Act (Log mem) tt)
+                    else entails (Mem * unit) true ψ (Ret (mem, tt): ctreeW Mem B (Mem * unit)) (Act (Log mem) tt)))
         (f:= fun _ mem _ => f mem); eauto with ticl.
       - intros [] mem' w' Hd (-> & b' & Hb' & HR).
         eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
         + cleft; eauto with ticl.
         + destruct b'.
           * (* true *)
-            eapply (au_state_bind_r _ _ (b:=true)) with (R:=fun _ mem'0 w' => w' = Obs (Log mem'0) tt /\ Ri mem'0 /\ f mem'0 < f mem'); eauto with ticl.
+            eapply (au_state_bind_r _ _ (b:=true)) with (R:=fun _ mem'0 (w': World _) => w' = Act (Log mem'0) tt /\ Ri mem'0 /\ f mem'0 < f mem'); eauto with ticl.
             intros [] mem_ w_ (-> & HR_ & Hf).
             destruct (H1 _ HR_) as (b_ & Hb_ & HR'_).
             apply (au_state_ret _ _ (b:=true)), ret_ret; cbn; intuition (eauto with ticl).
@@ -759,21 +762,21 @@ Module HeapImp.
         R mem ->      
         (forall mem,
             R mem ->
-            <( {instr_prog <{while c do t done }> mem}, {Obs (Log mem) tt} |=L φ )> /\          
-            <( {instr_comp c mem}, {Obs (Log mem) tt} |=R ret={(mem, true)} {Obs (Log mem) tt} )>  /\            
-            <( {instr_prog t mem}, {Obs (Log mem) tt} |=R AX (φ AU ret {fun '(mem', _) w' => w' = Obs (Log mem') tt /\ R mem'}) )>) ->
-      <( {instr_prog <{ while c do t done }> mem}, {Obs (Log mem) tt} |=L AG φ )>.
+            <( {instr_prog <{while c do t done }> mem}, {Act (Log mem) tt} |=L φ )> /\          
+            <( {instr_comp c mem}, {Act (Log mem) tt} |=R ret={(mem, true)} {Act (Log mem) tt} )>  /\            
+            <( {instr_prog t mem}, {Act (Log mem) tt} |=R AX (φ AU ret {fun '(mem', _) w' => w' = Act (Log mem') tt /\ R mem'}) )>) ->
+      <( {instr_prog <{ while c do t done }> mem}, {Act (Log mem) tt} |=L AG φ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
       eapply ag_state_iter with (R:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
-                                      w = Obs (Log mem) tt /\
+                                      w = Act (Log mem) tt /\
                                       entails (Mem * unit) false φ (instr_prog <{while c do t done }> mem) w /\
                                       entails (Mem * bool) true (CRet (fun y z => (mem, true) = y /\ w = z)) (instr_comp c mem) w /\
                                       entails (Mem * unit) true
                                         (Cx Q_A (CNow (fun _ => True))
                                           (Cu Q_A φ (CRet (fun '(mem', _) w' =>
-                                            w' = Obs (Log mem') tt /\ R mem'))))
+                                            w' = Act (Log mem') tt /\ R mem'))))
                                         (instr_prog t mem) w); eauto with ticl.
       - intros [] mem' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.

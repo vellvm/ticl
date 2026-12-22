@@ -32,41 +32,64 @@ Proof.
   - destruct H; [now apply MatchE|now apply StepE].
 Qed.
 
-Lemma qnext_vis_iff {E B X Y} q (e : E Y)
+Lemma qnext_vis_ask_iff {E B X Y} q (e : E Y)
+    (k : Y -> ctree E B X)
+    (P Q : ctree E B X -> World E -> Prop)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
+    (HP_live : forall t w, P t w -> not_done w)
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
+  is_active w ->
+  qnext q P Q (Vis e k) w <-> P (Vis e k) w /\ Q (Vis e k) (Pas e).
+Proof.
+  intros Ha; destruct q; cbn [qnext]; unfold anc, enc; split.
+  - intros (Hp & Hs & Hnext); split; [exact Hp|].
+    apply Hnext; apply ktrans_vis_ask; auto.
+  - intros (Hp & Hnext); split; [exact Hp|]; split.
+    + now apply can_step_vis_ask.
+    + intros t' w' TR; apply ktrans_vis_ask in TR as (-> & Heq); auto.
+      now rewrite Heq.
+  - intros (Hp & t' & w' & TR & Hnext); split; [exact Hp|].
+    apply ktrans_vis_ask in TR as (-> & Heq); auto.
+    now rewrite Heq in Hnext.
+  - intros (Hp & Hnext); split; [exact Hp|].
+    exists (Vis e k), (Pas e); split; [|exact Hnext].
+    apply ktrans_vis_ask; auto.
+Qed.
+
+Lemma qnext_vis_rcv_iff {E B X Y} q (e : E Y)
     (k : Y -> ctree E B X) (y0 : Y)
     (P Q : ctree E B X -> World E -> Prop)
-    (HP : Proper (sbisim eq ==> eq ==> iff) P)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
     (HP_live : forall t w, P t w -> not_done w)
-    (HQ : Proper (sbisim eq ==> eq ==> iff) Q) w :
-  qnext q P Q (Vis e k) w <->
-  P (Vis e k) w /\
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) :
+  qnext q P Q (Vis e k) (Pas e) <->
+  P (Vis e k) (Pas e) /\
     match q with
-    | Q_A => forall y, Q (k y) (Obs e y)
-    | Q_E => exists y, Q (k y) (Obs e y)
+    | Q_A => forall y, Q (k y) (Act e y)
+    | Q_E => exists y, Q (k y) (Act e y)
     end.
 Proof.
   destruct q; cbn [qnext]; unfold anc, enc; split.
   - intros (Hp & Hs & Hnext); split; [exact Hp|].
-    intro y; apply Hnext, ktrans_vis; exists y; split2;
-      eauto using HP_live with ticl.
+    intro y; apply Hnext; apply ktrans_vis_rcv; exists y; auto.
   - intros (Hp & Hnext); split; [exact Hp|]; split.
-    + apply (can_step_vis e k y0); now apply HP_live in Hp.
-    + intros t' w' TR; apply ktrans_vis in TR as (y & -> & Heq & Hd).
-      rewrite <- Heq; apply Hnext.
+    + apply (can_step_vis_rcv e k y0).
+    + intros t' w' TR; apply ktrans_vis_rcv in TR as (y & -> & Heq).
+      rewrite Heq; apply Hnext.
   - intros (Hp & t' & w' & TR & Hnext); split; [exact Hp|].
-    apply ktrans_vis in TR as (y & -> & Heq & Hd).
-    exists y; now rewrite <- Heq in Hnext.
+    apply ktrans_vis_rcv in TR as (y & -> & Heq).
+    exists y; now rewrite Heq in Hnext.
   - intros (Hp & y & Hnext); split; [exact Hp|].
-    exists (k y), (Obs e y); split; [|exact Hnext].
-    apply ktrans_vis; exists y; split2; eauto using HP_live with ticl.
+    exists (k y), (Act e y); split; [|exact Hnext].
+    apply ktrans_vis_rcv; exists y; auto.
 Qed.
 
 Lemma qnext_brS_iff {E B X Y} q (c : B Y)
     (k : Y -> ctree E B X) (y0 : Y)
     (P Q : ctree E B X -> World E -> Prop)
-    (HP : Proper (sbisim eq ==> eq ==> iff) P)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
     (HP_live : forall t w, P t w -> not_done w)
-    (HQ : Proper (sbisim eq ==> eq ==> iff) Q) w :
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   qnext q P Q (BrS c k) w <->
   P (BrS c k) w /\
     match q with
@@ -90,16 +113,30 @@ Proof.
     apply ktrans_brS; exists y; split2; eauto using HP_live with ticl.
 Qed.
 
-Lemma qnext_log_iff {W B X} q (o : W) (t : ctreeW W B X)
+Lemma qnext_log_ask_iff {W B X} q (o : W) (t : ctreeW W B X)
     (P Q : ctreeW W B X -> World (writerE W) -> Prop)
-    (HP : Proper (sbisim eq ==> eq ==> iff) P)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
     (HP_live : forall t w, P t w -> not_done w)
-    (HQ : Proper (sbisim eq ==> eq ==> iff) Q) w :
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
+  is_active w ->
   qnext q P Q (log o;; t) w <->
-  P (log o;; t) w /\ Q t (Obs (Log o) tt).
+  P (log o;; t) w /\ Q (log o;; t) (Pas (Log o)).
+Proof.
+  intros Ha.
+  unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+  exact (qnext_vis_ask_iff q (Log o) (fun _ => t) P Q HP HP_live HQ w Ha).
+Qed.
+
+Lemma qnext_log_rcv_iff {W B X} q (o : W) (t : ctreeW W B X)
+    (P Q : ctreeW W B X -> World (writerE W) -> Prop)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
+    (HP_live : forall t w, P t w -> not_done w)
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) :
+  qnext q P Q (log o;; t) (Pas (Log o)) <->
+  P (log o;; t) (Pas (Log o)) /\ Q t (Act (Log o) tt).
 Proof.
   unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-  rewrite (qnext_vis_iff q (Log o) (fun _ => t) tt P Q HP HP_live HQ).
+  rewrite (qnext_vis_rcv_iff q (Log o) (fun _ => t) tt P Q HP HP_live HQ).
   destruct q; cbn.
   - split.
     + intros (Hp & Hnext); split; [exact Hp|apply Hnext].
@@ -112,9 +149,9 @@ Qed.
 
 Lemma qnext_step_iff {E B X} q (t : ctree E B X)
     (P Q : ctree E B X -> World E -> Prop)
-    (HP : Proper (sbisim eq ==> eq ==> iff) P)
+    (HP : Proper (sbisimT Leq ==> eq ==> iff) P)
     (HP_live : forall t w, P t w -> not_done w)
-    (HQ : Proper (sbisim eq ==> eq ==> iff) Q) w :
+    (HQ : Proper (sbisimT Leq ==> eq ==> iff) Q) w :
   qnext q P Q (Step t) w <-> P (Step t) w /\ Q t w.
 Proof.
   destruct q; cbn [qnext]; unfold anc, enc; split.
@@ -149,8 +186,11 @@ Proof. intro Dead; rewrite quntil_unfold, qnext_dead_iff by exact Dead; tauto. Q
 Lemma spin_no_ktrans {E B X} w :
   forall (u : ctree E B X) z, ~ ktrans CTree.spin w u z.
 Proof.
-  intros u z TR; apply ktrans_trans in TR as (l & TR & _).
-  now apply spin_is_stuck in TR.
+  intros u z TR.
+  apply ktrans_inv in TR as
+      [(_ & _ & TR) | [(? & ? & ? & _ & _ & TR & _)
+                     | [(? & ? & ? & ? & _ & _ & TR & _) | (? & _ & TR & _)]]];
+    eapply spin_is_stuck; exact TR.
 Qed.
 
 (** * TICL sequential composition ([bind]) lemmas for ctrees. *)
@@ -259,8 +299,8 @@ Section BindLemmas.
       (forall y w', R y w' -> entails X b p (k y) w') ->
       entails X b p (CTree.bind t k) w.
   Proof.
-    intros * Hret Hk; apply ret_sbisim in Hret as (x & HR & Heq).
-    rewrite Heq, bind_ret_l; now apply Hk.
+    intros * Hret Hk; apply ret_same_step in Hret as (x & HR & Hss).
+    eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
   Qed.
 
   Theorem ticl_bind_ret_eq {X Y} {b : bool} :
@@ -285,8 +325,8 @@ Section BindLemmas.
       eapply ticl_not_done; apply Hnext; exact TR.
     - intros u z TR; apply ktrans_bind_inv in TR as
         [(v & TR & Hd & ->) | (x & wr & TR & Hd & TRk)].
-      + specialize (Hnext _ _ TR); apply ret_sbisim in Hnext as (x & HR & Heq).
-        rewrite Heq, bind_ret_l; now apply Hk.
+      + specialize (Hnext _ _ TR); apply ret_same_step in Hnext as (x & HR & Hss).
+        eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
       + specialize (Hnext _ _ TR); apply ticl_not_done in Hnext; inv Hd; inv Hnext.
   Qed.
 
@@ -303,8 +343,8 @@ Section BindLemmas.
       { intros u z Hu; eapply (ticl_not_done Y true u z (Cu Q_A phi (CRet R))).
         now apply ticl_au. }
       apply ticl_au in H; apply ticl_au; induction H.
-      + apply ret_sbisim in H as (x & HR & Heq).
-        rewrite Heq, bind_ret_l; apply ticl_au; now apply Hk.
+      + apply ret_same_step in H as (x & HR & Hss).
+        apply ticl_au; eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
       + destruct H as (Hp & Hs & Hnext); destruct H0 as (_ & _ & IH).
         apply StepA; split; [now apply ticll_bind_l | split].
         * destruct Hs as (u & z & TR); eapply can_step_bind_l; [exact TR |].
@@ -318,8 +358,8 @@ Section BindLemmas.
       { intros u z Hu; eapply (ticl_not_done Y true u z (Cu Q_E phi (CRet R))).
         now apply ticl_eu. }
       apply ticl_eu in H; apply ticl_eu; induction H.
-      + apply ret_sbisim in H as (x & HR & Heq).
-        rewrite Heq, bind_ret_l; apply ticl_eu; now apply Hk.
+      + apply ret_same_step in H as (x & HR & Hss).
+        apply ticl_eu; eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
       + destruct H as (Hp & u & z & TR & Hsource & IH).
         apply StepE; split; [now apply ticll_bind_l |].
         exists (CTree.bind u k), z; split; [|exact IH].
@@ -364,11 +404,9 @@ Section BindLemmas.
       assert (Hw : wr = w).
       { destruct Hs as (t' & wd & TR).
         specialize (Htr _ _ TR).
-        destruct Htr as [x Hpost | Y e v x Hpost].
-        - destruct Hpost as (_ & ->).
-          now apply ktrans_to_done_inv in TR as (_ & ->).
-        - destruct Hpost as (_ & ->).
-          now apply ktrans_to_finish_inv in TR as (_ & ->). }
+        destruct Htr as [o x Hpost].
+        destruct Hpost as (_ & ->).
+        now apply ktrans_to_done_inv in TR as (_ & ->). }
       subst wr.
       apply ticl_ret; exists r; split; [split; reflexivity |].
       split; [now apply ticl_not_done in Htop |].
@@ -401,10 +439,9 @@ Section BindLemmas.
       intros R' IH t k w Hau Hk.
       cinduction Hau.
       + (* MatchA: ret Post *)
-        apply ret_sbisim in Hp as (x & HPost & Heq).
+        apply ret_same_step in Hp as (x & HPost & Hss).
         specialize (Hk _ _ HPost).
-        rewrite Heq, bind_ret_l.
-        apply Hk.
+        eapply same_step_anc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
       + (* StepA *)
         split2.
         * now apply ticll_bind_l.
@@ -423,6 +460,49 @@ Section BindLemmas.
              specialize (Hau0 _ _ TRt0) as Hinv.
              apply (proj2 (ticl_au X true _ _ φ (CRet Post))) in Hinv.
              apply ticl_not_done in Hinv; inv Hd; inv Hinv.
+  Qed.
+
+  (** Variant of [ag_bind_chain] where [φ] is only required of the sequenced
+      states [x <- u ;; k x], not of the prefix states [u]. Needed when [φ]
+      speaks about what the continuation does, e.g. [φ = AF ψ]. *)
+  Lemma ag_bind_chain_gen {X Y} (φ: ticll E) (Post: rel X (World E)) (k: X -> ctree E B Y)
+    {R: Chain (agcF (entails Y false φ))} :
+    forall (t: ctree E B X) w,
+      auc (fun u z => <( {x <- u ;; k x}, z |=L φ )>) (entails X true (CRet Post)) t w ->
+      (forall x w, Post x w -> `R (k x) w) ->
+      `R (x <- t ;; k x) w.
+  Proof.
+    apply tower.
+    - (* inf-closed *)
+      intros ? INC t w Hau Hk ? ?.
+      apply INC; auto.
+      intros x w' HP.
+      apply leq_infx in H.
+      apply H; now apply Hk.
+    - (* step *)
+      intros R' IH t w Hau Hk.
+      assert (ND: forall u z, auc (fun u z => <( {x <- u ;; k x}, z |=L φ )>)
+                              (entails X true (CRet Post)) u z -> not_done z).
+      { intros u z Hu; destruct Hu as [? ? Hr | ? ? (Hp & _)].
+        - now apply ticl_not_done in Hr.
+        - now apply ticl_not_done in Hp. }
+      destruct Hau as [? ? Hp | ? ? (Hp & Hs & Hnext)].
+      + (* MatchA: ret Post *)
+        apply ret_same_step in Hp as (x & HPost & Hss).
+        specialize (Hk _ _ HPost).
+        eapply same_step_anc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
+      + (* StepA *)
+        split2; [exact Hp | |].
+        * destruct Hs as (t' & w' & TR).
+          apply can_step_bind_l with t' w'; auto.
+          now apply (ND _ _ (Hnext _ _ TR)).
+        * intros k_ w_ TRk.
+          apply ktrans_bind_inv in TRk as
+              [(t0' & TR0 & Hd_ & Heq) | (x & w0 & TRt0 & Hd & TRk)].
+          -- rewrite Heq.
+             apply IH; [now apply Hnext |].
+             intros; apply (b_chain R'); now apply Hk.
+          -- pose proof (ND _ _ (Hnext _ _ TRt0)) as Hnd; inv Hd; inv Hnd.
   Qed.
 
   (** ** Structural rule for the up-to bind principle for [AG]. *)
@@ -457,10 +537,9 @@ Section BindLemmas.
       intros R' IH t k w Heu Hk.
       cinduction Heu.
       + (* MatchE: ret Post *)
-        apply ret_sbisim in Hp as (x & HPost & Heq).
+        apply ret_same_step in Hp as (x & HPost & Hss).
         specialize (Hk _ _ HPost).
-        rewrite Heq, bind_ret_l.
-        apply Hk.
+        eapply same_step_enc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
       + (* StepE *)
         split.
         * now apply ticll_bind_l.
@@ -502,110 +581,188 @@ End BindLemmas.
 Section LogLemmas.
   Context {B: Type -> Type}.
 
-  (** A log has one successor at its recorded observation world. *)
-  Lemma an_log_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
+  (** A log is two steps: it asks [Log s] from an active world, then receives [tt]. *)
+  Lemma an_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    is_active w ->
     entails X b (Cx Q_A phi psi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X b psi k (Obs (Log s) tt).
+    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Pas (Log s)).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    now rewrite an_vis_ask by exact Ha.
+  Qed.
+  Lemma an_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
+      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    entails X b (Cx Q_A phi psi) (log s;; k) (Pas (Log s)) <->
+    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b psi k (Act (Log s) tt).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    rewrite (an_vis (b:=b) (Log s) _ tt); split.
+    rewrite (an_vis_rcv (b:=b) (Log s) _ tt); split.
     - intros [Hp Hnext]; split; [exact Hp | exact (Hnext tt)].
     - intros [Hp Hnext]; split; [exact Hp | intros []; exact Hnext].
   Qed.
-  Lemma au_log_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
+  Lemma au_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    is_active w ->
     entails X b (Cu Q_A phi psi) (log s;; k) w <->
     entails X b psi (log s;; k) w \/
-    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_A phi psi) k (Obs (Log s) tt)).
+    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_A phi psi) (log s;; k) (Pas (Log s))).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    now rewrite <- au_vis_ask by exact Ha.
+  Qed.
+  Lemma au_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
+      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    entails X b (Cu Q_A phi psi) (log s;; k) (Pas (Log s)) <->
+    entails X b psi (log s;; k) (Pas (Log s)) \/
+    (entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b (Cu Q_A phi psi) k (Act (Log s) tt)).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    rewrite <- (au_vis (b:=b) (Log s) _ tt); split.
+    rewrite <- (au_vis_rcv (b:=b) (Log s) _ tt); split.
     - intros [Hp | [Hg Hnext]]; [now left | right; split; [exact Hg | exact (Hnext tt)]].
     - intros [Hp | [Hg Hnext]]; [now left | right; split; [exact Hg | intros []; exact Hnext]].
   Qed.
-  Lemma ag_log_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
+  Lemma ag_log_ask_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
+    is_active w ->
     entails X false (Cg Q_A phi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X false (Cg Q_A phi) k (Obs (Log s) tt).
+    entails X false phi (log s;; k) w /\ entails X false (Cg Q_A phi) (log s;; k) (Pas (Log s)).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    pose proof (ag_vis_ask (Log s) (fun _ : unit => k) w phi Ha) as Hag.
+    ticl_normalize in Hag; now rewrite <- Hag.
+  Qed.
+  Lemma ag_log_rcv_iff {X W} (s : W) (k : ctreeW W B X) (phi : ticll (writerE W)) :
+    entails X false (Cg Q_A phi) (log s;; k) (Pas (Log s)) <->
+    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X false (Cg Q_A phi) k (Act (Log s) tt).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    pose proof (ag_vis (Log s) (fun _ : unit => k) tt w phi) as Hag.
+    pose proof (ag_vis_rcv (Log s) (fun _ : unit => k) tt phi) as Hag.
     ticl_normalize in Hag; rewrite <- Hag; split.
     - intros [Hp Hnext]; split; [exact Hp | exact (Hnext tt)].
     - intros [Hp Hnext]; split; [exact Hp | intros []; exact Hnext].
   Qed.
-  Lemma en_log_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
+  Lemma en_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    is_active w ->
     entails X b (Cx Q_E phi psi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X b psi k (Obs (Log s) tt).
+    entails X false phi (log s;; k) w /\ entails X b psi (log s;; k) (Pas (Log s)).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    now rewrite en_vis_ask by exact Ha.
+  Qed.
+  Lemma en_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
+      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    entails X b (Cx Q_E phi psi) (log s;; k) (Pas (Log s)) <->
+    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b psi k (Act (Log s) tt).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    rewrite (en_vis (b:=b) (Log s) _); split.
+    rewrite (en_vis_rcv (b:=b) (Log s) _); split.
     - intros [Hp [[] Hnext]]; now split.
     - intros [Hp Hnext]; split; [exact Hp | exists tt; exact Hnext].
   Qed.
-  Lemma eu_log_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
+  Lemma eu_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
       (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    is_active w ->
     entails X b (Cu Q_E phi psi) (log s;; k) w <->
     entails X b psi (log s;; k) w \/
-    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_E phi psi) k (Obs (Log s) tt)).
+    (entails X false phi (log s;; k) w /\ entails X b (Cu Q_E phi psi) (log s;; k) (Pas (Log s))).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    now rewrite <- eu_vis_ask by exact Ha.
+  Qed.
+  Lemma eu_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
+      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+    entails X b (Cu Q_E phi psi) (log s;; k) (Pas (Log s)) <->
+    entails X b psi (log s;; k) (Pas (Log s)) \/
+    (entails X false phi (log s;; k) (Pas (Log s)) /\ entails X b (Cu Q_E phi psi) k (Act (Log s) tt)).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    rewrite <- (eu_vis (b:=b) (Log s) _); split.
+    rewrite <- (eu_vis_rcv (b:=b) (Log s) _); split.
     - intros [Hp | [Hg [[] Hnext]]]; [now left | right; now split].
     - intros [Hp | [Hg Hnext]]; [now left | right; split; [exact Hg | exists tt; exact Hnext]].
   Qed.
-  Lemma eg_log_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
+  Lemma eg_log_ask_iff {X W} (s : W) (k : ctreeW W B X) w (phi : ticll (writerE W)) :
+    is_active w ->
     entails X false (Cg Q_E phi) (log s;; k) w <->
-    entails X false phi (log s;; k) w /\ entails X false (Cg Q_E phi) k (Obs (Log s) tt).
+    entails X false phi (log s;; k) w /\ entails X false (Cg Q_E phi) (log s;; k) (Pas (Log s)).
+  Proof.
+    intros Ha; unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
+    pose proof (eg_vis_ask (Log s) (fun _ : unit => k) w phi Ha) as Heg.
+    ticl_normalize in Heg; now rewrite <- Heg.
+  Qed.
+  Lemma eg_log_rcv_iff {X W} (s : W) (k : ctreeW W B X) (phi : ticll (writerE W)) :
+    entails X false (Cg Q_E phi) (log s;; k) (Pas (Log s)) <->
+    entails X false phi (log s;; k) (Pas (Log s)) /\ entails X false (Cg Q_E phi) k (Act (Log s) tt).
   Proof.
     unfold log, CTree.trigger; rewrite bind_vis; setoid_rewrite bind_ret_l.
-    pose proof (eg_vis (Log s) (fun _ : unit => k) w phi) as Heg.
+    pose proof (eg_vis_rcv (Log s) (fun _ : unit => k) phi) as Heg.
     ticl_normalize in Heg; rewrite <- Heg; split.
     - intros [Hp [[] Hnext]]; now split.
     - intros [Hp Hnext]; split; [exact Hp | exists tt; exact Hnext].
   Qed.
 
+  (** A log takes two next steps: [phi] holds before asking, [phi'] while waiting. *)
   Lemma an_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (psi : ticl_at (writerE S) X b) (phi : ticll (writerE S)),
-    entails X b psi k (Obs (Log s) tt) -> entails X false phi (log s;; k) w ->
-    entails X b (Cx Q_A phi psi) (log s;; k) w.
-  Proof. intros; apply an_log_iff; auto. Qed.
+      (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+    is_active w ->
+    entails X false phi (log s;; k) w ->
+    entails X false phi' (log s;; k) (Pas (Log s)) ->
+    entails X b psi k (Act (Log s) tt) ->
+    entails X b (Cx Q_A phi (Cx Q_A phi' psi)) (log s;; k) w.
+  Proof.
+    intros * Ha Hphi Hphi' Hpsi.
+    apply an_log_ask_iff; auto; split; auto.
+    apply an_log_rcv_iff; auto.
+  Qed.
   Lemma ax_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
       (psi : ticl_at (writerE S) X b),
-    not_done w -> entails X b psi k (Obs (Log s) tt) ->
-    entails X b (Cx Q_A (CNow (fun _ => True)) psi) (log s;; k) w.
-  Proof. intros; apply an_log; [assumption | apply ticl_now; auto]. Qed.
+    is_active w -> entails X b psi k (Act (Log s) tt) ->
+    entails X b (Cx Q_A (CNow (fun _ => True)) (Cx Q_A (CNow (fun _ => True)) psi)) (log s;; k) w.
+  Proof. intros; apply an_log; auto; apply ticl_now; auto with ticl. Qed.
   Lemma au_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
       (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
-    entails X b (Cu Q_A phi psi) k (Obs (Log s) tt) ->
-    entails X false phi (log s;; k) w -> entails X b (Cu Q_A phi psi) (log s;; k) w.
-  Proof. intros; apply au_log_iff; right; auto. Qed.
+    is_active w ->
+    entails X false phi (log s;; k) w ->
+    entails X false phi (log s;; k) (Pas (Log s)) ->
+    entails X b (Cu Q_A phi psi) k (Act (Log s) tt) ->
+    entails X b (Cu Q_A phi psi) (log s;; k) w.
+  Proof.
+    intros * Ha Hphi Hphi' Hk.
+    apply au_log_ask_iff; auto; right; split; auto.
+    apply au_log_rcv_iff; right; auto.
+  Qed.
   Lemma af_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
       (psi : ticl_at (writerE S) X b),
-    not_done w -> entails X b (Cu Q_A (CNow (fun _ => True)) psi) k (Obs (Log s) tt) ->
+    is_active w -> entails X b (Cu Q_A (CNow (fun _ => True)) psi) k (Act (Log s) tt) ->
     entails X b (Cu Q_A (CNow (fun _ => True)) psi) (log s;; k) w.
-  Proof. intros; apply au_log; [assumption | apply ticl_now; auto]. Qed.
+  Proof. intros; apply au_log; auto; apply ticl_now; auto with ticl. Qed.
   Lemma en_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (psi : ticl_at (writerE S) X b) (phi : ticll (writerE S)),
-    entails X b psi k (Obs (Log s) tt) -> entails X false phi (log s;; k) w ->
-    entails X b (Cx Q_E phi psi) (log s;; k) w.
+      (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+    is_active w ->
+    entails X false phi (log s;; k) w ->
+    entails X false phi' (log s;; k) (Pas (Log s)) ->
+    entails X b psi k (Act (Log s) tt) ->
+    entails X b (Cx Q_E phi (Cx Q_E phi' psi)) (log s;; k) w.
   Proof.
-    intros * Hpsi Hphi; apply ticl_en; split; [exact Hphi |].
-    exists k, (Obs (Log s) tt); split; [|exact Hpsi].
-    unfold log, CTree.trigger; rewrite bind_vis.
-    apply ktrans_vis; exists tt; split2; eauto with ticl.
-    - now rewrite bind_ret_l.
-    - now apply ticl_not_done in Hphi.
+    intros * Ha Hphi Hphi' Hpsi.
+    apply en_log_ask_iff; auto; split; auto.
+    apply en_log_rcv_iff; auto.
   Qed.
   Lemma eu_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
       (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
-    entails X b (Cu Q_E phi psi) k (Obs (Log s) tt) ->
-    entails X false phi (log s;; k) w -> entails X b (Cu Q_E phi psi) (log s;; k) w.
-  Proof. intros; cright; eapply en_log; eauto. Qed.
+    is_active w ->
+    entails X false phi (log s;; k) w ->
+    entails X false phi (log s;; k) (Pas (Log s)) ->
+    entails X b (Cu Q_E phi psi) k (Act (Log s) tt) ->
+    entails X b (Cu Q_E phi psi) (log s;; k) w.
+  Proof.
+    intros * Ha Hphi Hphi' Hk.
+    apply eu_log_ask_iff; auto; right; split; auto.
+    apply eu_log_rcv_iff; right; auto.
+  Qed.
   Lemma ef_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
       (psi : ticl_at (writerE S) X b),
-    not_done w -> entails X b (Cu Q_E (CNow (fun _ => True)) psi) k (Obs (Log s) tt) ->
+    is_active w -> entails X b (Cu Q_E (CNow (fun _ => True)) psi) k (Act (Log s) tt) ->
     entails X b (Cu Q_E (CNow (fun _ => True)) psi) (log s;; k) w.
-  Proof. intros; apply eu_log; [assumption | apply ticl_now; auto]. Qed.
+  Proof. intros; apply eu_log; auto; apply ticl_now; auto with ticl. Qed.
 End LogLemmas.

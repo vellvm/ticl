@@ -1,0 +1,4 @@
+pin-depends: [
+  ["rocq-ctree.2.0-dev" "git+https://github.com/vellvm/ctrees.git#rocq9.3"]
+  ["rocq-itree.dev" "git+https://github.com/DeepSpec/InteractionTrees.git#new-coinduction-opam"]
+]

@@ -49,26 +49,20 @@ Section BasicLemmas.
       intros t' w' TR.
       apply ticl_not_done in Hp.
       specialize (H _ _ TR).
-      inv Hp.
-      + apply ktrans_done in TR as (-> & ?).
-        rewrite H0 in H |- *.
-        now cleft.
-      + apply ktrans_finish in TR as (-> & ?).
-        rewrite H0 in H |- *.
-        now cleft.
+      destruct Hp as [o].
+      apply ktrans_done in TR as (-> & ?).
+      rewrite H0 in H |- *.
+      now cleft.
     - now cleft.
     - cdestruct H.
       cright; csplit; auto with ticl.
       intros t' w' TR.
       apply ticl_not_done in Hp.
       specialize (H _ _ TR).
-      inv Hp.
-      + apply ktrans_done in TR as (-> & ?).
-        rewrite H0 in H |- *.
-        now apply au_stuck in H.
-      + apply ktrans_finish in TR as (-> & ?).
-        rewrite H0 in H |- *.
-        now apply au_stuck in H.
+      destruct Hp as [o].
+      apply ktrans_done in TR as (-> & ?).
+      rewrite H0 in H |- *.
+      now apply au_stuck in H.
   Qed.
 
   (** Hidden branching requires actual transitions from its branches. *)
@@ -108,29 +102,58 @@ Section BasicLemmas.
     now rewrite ticl_or, (an_step (b:=b)).
   Qed.
 
-  (** Visible events keep an explicit result inhabitant to witness progress. *)
-  Lemma au_vis: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (_: Y) w (phi: ticll E) (psi: ticl_at E X b),
+  (** Visible events first ask their question from an active world. *)
+  Lemma au_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      w (phi: ticll E) (psi: ticl_at E X b),
+      is_active w ->
       (entails X b psi (Vis e k) w \/
          entails X false phi (Vis e k) w /\
-           forall (v: Y), entails X b (Cu Q_A phi psi) (k v) (Obs e v)) <->
+           entails X b (Cu Q_A phi psi) (Vis e k) (Pas e)) <->
       entails X b (Cu Q_A phi psi) (Vis e k) w.
   Proof.
-    intros b Y e k v0 w phi psi; symmetry.
+    intros b Y e k w phi psi Ha; symmetry.
     rewrite equiv_au_an at 1.
-    now rewrite ticl_or, (an_vis (b:=b) e k v0).
+    now rewrite ticl_or, an_vis_ask by exact Ha.
   Qed.
 
-  (** Helper version of [au_vis] for [AF] = [T AU]. *)
-  Lemma af_vis: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (_: Y) w (psi: ticl_at E X b),
+  (** Visible events that asked receive any answer; an explicit result
+      inhabitant witnesses progress. *)
+  Lemma au_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      (_: Y) (phi: ticll E) (psi: ticl_at E X b),
+      (entails X b psi (Vis e k) (Pas e) \/
+         entails X false phi (Vis e k) (Pas e) /\
+           forall (v: Y), entails X b (Cu Q_A phi psi) (k v) (Act e v)) <->
+      entails X b (Cu Q_A phi psi) (Vis e k) (Pas e).
+  Proof.
+    intros b Y e k v0 phi psi; symmetry.
+    rewrite equiv_au_an at 1.
+    now rewrite ticl_or, (an_vis_rcv (b:=b) e k v0).
+  Qed.
+
+  (** Helper version of [au_vis_ask] for [AF] = [T AU]. *)
+  Lemma af_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      w (psi: ticl_at E X b),
+      is_active w ->
       entails X b psi (Vis e k) w \/
-         (not_done w /\ forall (v: Y),
-           entails X b (Cu Q_A (CNow (fun _ => True)) psi) (k v) (Obs e v)) <->
+         (not_done w /\
+           entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e)) <->
       entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) w.
   Proof.
-    intros b Y e k v0 w psi; symmetry.
+    intros b Y e k w psi Ha; symmetry.
     rewrite equiv_au_an at 1.
-    rewrite ticl_or, (an_vis (b:=b) e k v0), ticl_now; tauto.
+    rewrite ticl_or, an_vis_ask, ticl_now by exact Ha; tauto.
+  Qed.
+
+  (** Helper version of [au_vis_rcv] for [AF] = [T AU]. *)
+  Lemma af_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      (_: Y) (psi: ticl_at E X b),
+      entails X b psi (Vis e k) (Pas e) \/
+         (not_done (Pas e) /\ forall (v: Y),
+           entails X b (Cu Q_A (CNow (fun _ => True)) psi) (k v) (Act e v)) <->
+      entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e).
+  Proof.
+    intros b Y e k v0 psi; symmetry.
+    rewrite equiv_au_an at 1.
+    rewrite ticl_or, (an_vis_rcv (b:=b) e k v0), ticl_now; tauto.
   Qed.
 End BasicLemmas.

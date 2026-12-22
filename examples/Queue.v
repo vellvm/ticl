@@ -46,13 +46,14 @@ Module Queue.
 
   Theorem rotate_agaf_pop {B: Type -> Type}: forall q i (nl: T),
       find_index (@rel_dec T eq HDec) nl q = Some i ->
-      <( {instr_prog (B:=B) rotate q}, Pure |=L AG AF visW {fun h => h = nl} )>.
+      <( {instr_prog (B:=B) rotate q}, Pure |=L AG AF actW {fun h => h = nl} )>.
   Proof.
     intros.
     unfold rotate; cbn. 
-    apply ag_qprog_invariance with
-      (R:= fun q w => exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i))); eauto with ticl.
-    - destruct q; try solve [ inv H ].
+    apply agaf_qprog_invariance with
+      (R:= fun q w => is_active w /\ exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i))); eauto with ticl.
+    - split; [constructor|].
+      destruct q; try solve [ inv H ].
       exists t, q; intuition.
       rewrite find_index_cons in H.
       destruct (t =? nl) eqn:Hnl; inv H.
@@ -62,20 +63,18 @@ Module Queue.
         destruct (find_index (@rel_dec T eq HDec) nl q) eqn:Hq, i; inv H1.
         apply neg_rel_dec_correct in Hnl; split; eauto with ticl.
     - clear H q.
-      intros q w (h & ts & -> & [-> | (Hnl & Hi)]) Hd.
+      intros q w (Ha & h & ts & -> & [-> | (Hnl & Hi)]) Hd.
       + (* h = nl *)
         split.
         * (* iter |=L AF *)
           apply aul_qprog_until_now.
           eapply (au_qprog_bind_r (b:=false)).
-          -- eapply aur_pop_cons; eauto with ticl.
-             csplit; eauto with ticl.
+          -- eapply aur_pop_cons; eauto with ticl; csplit; eauto with ticl.
           -- cleft.
-             apply ticl_vis; eauto with ticl.
+             apply ticl_act; eauto with ticl.
         * (* body variant/invariant *)
-          eapply anr_qprog_bind_l.
-          -- apply anr_pop_cons; eauto with ticl.
-             csplit; eauto with ticl.
+          eapply (ax_qprog_bind_r_eq (B:=B) (b:=true)).
+          -- apply axr_pop_cons; eauto with ticl; csplit; eauto with ticl.
           -- eapply (au_qprog_bind_r (b:=true)).
              ++ apply (equiv_ifsome_some (b:=true)).
                 cleft.
@@ -83,6 +82,7 @@ Module Queue.
              ++ cbn; cleft.
                 apply axr_qprog_ret; eauto with ticl.
                 split2; [reflexivity | constructor |].
+                split; [constructor|].
                 (* Low-level list proof starts here *)
                 destruct ts.
                 ** exists nl, []; eauto with ticl.
@@ -98,19 +98,20 @@ Module Queue.
         destruct Hi as (i & Hi).
         split.
         * eapply aul_qprog_eventually with
-            (Ri:=fun q _ =>
+            (Ri:=fun q w =>
+                   is_active w /\
                    exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i)))
             (f:=fun q =>
                   match find_index (@rel_dec T eq HDec) nl q with
                   | None => length q
                   | Some v => v
                   end); eauto with ticl.
-          -- exists h, ts; split; eauto with ticl.
-          -- intros q w' (h' & ts' & -> & [-> | (Hnl' & ?)]) Hd'.
+          -- split; [assumption|].
+             exists h, ts; split; eauto with ticl.
+          -- intros q w' (Ha' & h' & ts' & -> & [-> | (Hnl' & ?)]) Hd'.
              ++ right.
                 eapply (au_qprog_bind_r (b:=false)).
-                ** apply aur_pop_cons; eauto with ticl.
-                   csplit; eauto with ticl.
+                ** apply aur_pop_cons; eauto with ticl; csplit; eauto with ticl.
                 ** eapply (au_qprog_bind_r (b:=false)).
                    --- apply (equiv_ifsome_some (b:=true)).
                        cleft.
@@ -120,8 +121,7 @@ Module Queue.
              ++ left.
                 destruct H as (i' & Hi').
                 eapply (au_qprog_bind_r (b:=true)).
-                ** apply aur_pop_cons; eauto with ticl.
-                   csplit; eauto with ticl.
+                ** apply aur_pop_cons; eauto with ticl; csplit; eauto with ticl.
                 ** eapply (au_qprog_bind_r (b:=true)).
                    --- apply (equiv_ifsome_some (b:=true)).
                        cleft.
@@ -131,7 +131,8 @@ Module Queue.
                        apply axr_qprog_ret; eauto with ticl.
                        exists tt; split2; eauto with ticl.
                        split.
-                       +++ destruct ts'; cbn; try solve [inv Hi'].
+                       +++ split; [constructor|].
+                           destruct ts'; cbn; try solve [inv Hi'].
                            exists t, (ts' ++ [h']); split; eauto with ticl.
                            rewrite find_index_cons in Hi'.
                            destruct (t =? nl) eqn:Hnl''; inv Hi'.
@@ -146,9 +147,8 @@ Module Queue.
                          apply rel_dec_neq_false with (r:=HDec) in Hnl'; [|typeclasses eauto].
                          rewrite Hnl', Hi'; cbn.
                          erewrite find_index_app_l; eauto with ticl.
-        * eapply anr_qprog_bind_l.
-          -- apply anr_pop_cons; eauto with ticl.
-             csplit; eauto with ticl.
+        * eapply (ax_qprog_bind_r_eq (B:=B) (b:=true)).
+          -- apply axr_pop_cons; eauto with ticl; csplit; eauto with ticl.
           -- eapply (au_qprog_bind_r (b:=true)).
              ++ eapply (equiv_ifsome_some (b:=true)).
                 cleft.
@@ -157,6 +157,7 @@ Module Queue.
                 cleft.
                 apply axr_qprog_ret; eauto with ticl.
                 split2; [reflexivity | constructor |].
+                split; [constructor|].
                 destruct ts; try solve [inv Hi].
                 exists t, (ts ++ [h]); intuition.
                 destruct (t =? nl) eqn:Hnl'; inv Hi.

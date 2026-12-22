@@ -21,23 +21,39 @@ Local Open Scope ctree_scope.
 Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
-  (** Vis iff lemma for always [AG] *)
-  Lemma ag_vis: forall {Y} (e: E Y) (k: Y -> ctree E B X) (v: Y) w (φ : ticll E),
-      (<( {Vis e k}, w |=L φ )> /\ forall v, <( {k v}, {Obs e v} |=L AG φ )>) <->
+  (** Vis iff lemma for always [AG]: a visible event first asks from an active world. *)
+  Lemma ag_vis_ask: forall {Y} (e: E Y) (k: Y -> ctree E B X) w (φ : ticll E),
+      is_active w ->
+      (<( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |=L AG φ )>) <->
          <( {Vis e k}, w |=L AG φ )>.
+  Proof.
+    intros * Ha; ticl_normalize.
+    split; intros.
+    - destruct H as (Hφ & H).
+      csplit; [exact Hφ | now apply can_step_vis_ask |].
+      intros t' w' TR.
+      apply ktrans_vis_ask in TR as (-> & Heq); auto.
+      now rewrite Heq.
+    - cdestruct H.
+      split; [eauto with ticl|].
+      apply H; apply ktrans_vis_ask; auto.
+  Qed.
+
+  (** Vis iff lemma for always [AG]: a visible event that asked receives any answer. *)
+  Lemma ag_vis_rcv: forall {Y} (e: E Y) (k: Y -> ctree E B X) (v: Y) (φ : ticll E),
+      (<( {Vis e k}, {Pas e} |=L φ )> /\ forall v, <( {k v}, {Act e v} |=L AG φ )>) <->
+         <( {Vis e k}, {Pas e} |=L AG φ )>.
   Proof.
     ticl_normalize.
     split; intros.
     - destruct H as (Hφ & H).
-      csplit; eauto with ticl.
-      + apply ticl_not_done in Hφ.
-        apply (can_step_vis e k v); eauto with ticl.
-      + intros t' w' TR.
-        apply ktrans_vis in TR as (v' & -> & <- & ?); eauto with ticl.
+      csplit; [exact Hφ | now apply (can_step_vis_rcv e k v) |].
+      intros t' w' TR.
+      apply ktrans_vis_rcv in TR as (v' & -> & Heq).
+      rewrite Heq; apply H.
     - cdestruct H.
-      split; eauto with ticl.
-      intro v'.
-      apply H, ktrans_vis; eauto with ticl.
+      split; [eauto with ticl|].
+      intro v'; apply H; apply ktrans_vis_rcv; exists v'; auto.
   Qed.
 
   (** Visible branch iff lemma for always [AG] *)
@@ -55,7 +71,7 @@ Section BasicLemmas.
         apply ktrans_brS in TR as (y' & Heq & -> & Hd).
         rewrite Heq; apply H.
     - cdestruct H.
-      split; eauto with ticl.
+      split; [eauto with ticl|].
       intro y'.
       apply H, ktrans_brS; exists y'; eauto with ticl.
   Qed.
@@ -75,7 +91,7 @@ Section BasicLemmas.
         apply ktrans_step in TR as (Heq & -> & Hd).
         now rewrite Heq.
     - cdestruct H.
-      split; eauto with ticl.
+      split; [eauto with ticl|].
       apply H, ktrans_step; eauto with ticl.
   Qed.
 
@@ -112,13 +128,10 @@ Section BasicLemmas.
     destruct Hs as (t' & w' & TR).
     specialize (H _ _ TR).
     apply ticl_not_done in Hp.
-    inv Hp.
-    + apply ktrans_done in TR as (-> & ?).
-      rewrite H0 in H.
-      now apply ag_stuck in H.
-    + apply ktrans_finish in TR as (-> & ?).
-      rewrite H0 in H.
-      now apply ag_stuck in H.
+    destruct Hp as [o].
+    apply ktrans_done in TR as (-> & ?).
+    rewrite H0 in H.
+    now apply ag_stuck in H.
   Qed.
 
 End BasicLemmas.
@@ -129,7 +142,9 @@ Lemma guard_fixed_no_ag {E B : Type -> Type} {X : Type} (t : ctree E B X) w φ :
 Proof.
   intros Ht H; cdestruct H.
   destruct Hs as (t' & w' & TR).
-  apply ktrans_trans in TR as (l & TR & _).
   rewrite (guard_fixed_spin t Ht) in TR.
-  eapply spin_is_stuck; exact TR.
+  apply ktrans_inv in TR as
+      [(_ & _ & TR) | [(? & ? & ? & _ & _ & TR & _)
+                     | [(? & ? & ? & ? & _ & _ & TR & _) | (? & _ & TR & _)]]];
+    eapply spin_is_stuck; exact TR.
 Qed.

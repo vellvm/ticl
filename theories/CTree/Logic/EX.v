@@ -83,21 +83,33 @@ Section BasicLemmas.
       now apply ticl_not_done in Hφ.
   Qed.
 
-  (** Visible events expose the selected response and its observation world. *)
-  Lemma en_vis: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+  (** A visible event first asks its question from an active world. *)
+  Lemma en_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
+      is_active w ->
       entails X b (Cx Q_E φ ψ) (Vis e k) w <->
-        entails X false φ (Vis e k) w /\ (exists (v: Y), entails X b ψ (k v) (Obs e v)).
+        entails X false φ (Vis e k) w /\ entails X b ψ (Vis e k) (Pas e).
+  Proof.
+    intros * Ha; split; intros.
+    - cdestruct H.
+      apply ktrans_vis_ask in TR as (-> & Heq); auto.
+      rewrite Heq in H; split; eauto with ticl.
+    - destruct H as (Hφ & H).
+      csplit; eauto with ticl.
+  Qed.
+
+  (** A visible event that asked exposes the selected answer and its world. *)
+  Lemma en_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      (φ: ticll E) (ψ: ticl_at E X b),
+      entails X b (Cx Q_E φ ψ) (Vis e k) (Pas e) <->
+        entails X false φ (Vis e k) (Pas e) /\ (exists (v: Y), entails X b ψ (k v) (Act e v)).
   Proof.
     split; intros.
     - cdestruct H.
-      apply ktrans_vis in TR as (v & -> & Heq & Hd).
-      rewrite <- Heq in H; split; eauto with ticl.
+      apply ktrans_vis_rcv in TR as (v & -> & Heq).
+      rewrite Heq in H; split; eauto with ticl.
     - destruct H as (Hφ & v & H).
       csplit; eauto with ticl.
-      exists (k v), (Obs e v); split; eauto with ticl.
-      apply ktrans_vis; exists v; split2; eauto with ticl.
-      now apply ticl_not_done in Hφ.
   Qed.
 
   (** Return completion cannot satisfy an indexed next target. *)
@@ -107,11 +119,9 @@ Section BasicLemmas.
     intros * H.
     cdestruct H.
     assert (Hd: not_done w) by now apply ktrans_not_done in TR.
-    inv Hd.
-    - apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
-      apply ticl_not_done in H; inv H.
-    - apply ktrans_finish in TR as (-> & Heqt); rewrite Heqt in H.
-      apply ticl_not_done in H; inv H.
+    destruct Hd as [o].
+    apply ktrans_done in TR as (-> & Heqt); rewrite Heqt in H.
+    apply ticl_not_done in H; inv H.
   Qed.
 
 End BasicLemmas.
@@ -119,17 +129,19 @@ End BasicLemmas.
 Section WriterLemmas.
   Context {B: Type -> Type}.
 
-  (** Convenience lemma for the [EX] operator and the [log] event. *)
+  (** Convenience lemma for the [EX] operator and the [log] event: ask, then receive. *)
   Lemma exr_log{S}: forall (x: S) w,
-      not_done w ->
-      <( {log x: ctreeW S B unit}, w |=R EX ret=tt {Obs (Log x) tt} )>.
+      is_active w ->
+      <( {log x: ctreeW S B unit}, w |=R EX (EX ret=tt {Act (Log x) tt}) )>.
   Proof.
     intros; ticl_normalize.
     unfold log, CTree.trigger.
-    apply (en_vis (b:=true)); split.
+    apply (en_vis_ask (b:=true)); auto; split.
     - csplit; eauto with ticl.
-    - exists tt.
-      apply ret_ret; eauto with ticl.
+    - apply (en_vis_rcv (b:=true)); split.
+      + csplit; eauto with ticl.
+      + exists tt.
+        apply ret_ret; eauto with ticl.
   Qed.
 
 End WriterLemmas.

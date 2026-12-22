@@ -40,35 +40,39 @@ Section TickTock.
       tt.
 
   (** * Specification *)
-  (** There exists an infinite path that will allways [tock]. *)
+  (** There exists an infinite path that will allways [tock]: every world is
+      either waiting on [Tock] or has just received its answer. *)
+  Local Ltac tock_now :=
+    solve [csplit; auto with ticl | cleft; csplit; auto with ticl | cright; csplit; auto with ticl].
+
   Example eg_tock:
-    <( tocker, {Obs Tock tt} |=L EG vis {fun _ e _ => existT _ _ e = existT _ _ Tock} )>.
+    <( tocker, {Act Tock tt} |=L EG (pas {fun _ e => existT _ _ e = existT _ _ Tock}
+                                  \/ act {fun _ e _ => existT _ _ e = existT _ _ Tock}) )>.
   Proof.
     unfold tocker.
-    apply eg_iter with (R:=fun 'tt w => w = Obs Tock tt); auto with ticl.
+    apply eg_iter with (R:=fun 'tt (w: World _) => w = Act Tock tt); auto with ticl.
     intros [] w ->.
     split.
-    - csplit; auto with ticl.
+    - tock_now.
     - unfold CTree.map, brS2.
       rewrite bind_br; setoid_rewrite bind_step.
-      apply (en_brS (b:=true)); split; [csplit; eauto with ticl|].
+      apply (en_brS (b:=true)); split; [tock_now|].
       exists true; cbn.
       rewrite bind_br; setoid_rewrite bind_step.
       apply (eu_brS (b:=true)).
-      right; split.
-      + csplit; auto with ticl.
-      + exists false; cbn.
-        unfold tock, CTree.trigger.
-        rewrite bind_vis.
-        apply (eu_vis (b:=true)).
-        right.
-        split.
-        * csplit; auto with ticl.
-        * exists tt.
-          rewrite bind_ret_l.
-          apply (eu_ret (b:=true)).
-          cleft.
-          apply ret_ret; [constructor |].
-          exists tt; intuition.
+      right; split; [tock_now|].
+      exists false; cbn.
+      unfold tock, CTree.trigger.
+      rewrite bind_vis.
+      apply (eu_vis_ask (b:=true)); [constructor|].
+      right; split; [tock_now|].
+      apply (eu_vis_rcv (b:=true)).
+      right; split; [tock_now|].
+      exists tt.
+      rewrite bind_ret_l.
+      apply (eu_ret (b:=true)).
+      cleft.
+      apply ret_ret; [constructor |].
+      exists tt; intuition.
   Qed.
 End TickTock.

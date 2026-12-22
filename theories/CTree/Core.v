@@ -1,7 +1,7 @@
 (** * TICL-side facade over the [ctrees] library.
 
     TICL's model is [ctree E B X] from the [ctrees] library (opam package
-    [rocq-ctree], branch [fix/universe-check]).  This module re-exports everything a TICL development needs
+    [rocq-ctree], branch [rocq9.3]).  This module re-exports everything a TICL development needs
     (the datatype and its combinators, [equ]/[sbisim]/[ssim] and the LTS
     [trans], the [fold]/[interp]/[interp_state] interpreters, ITree's
     subevent machinery) and adds the few TICL-only notations. *)
@@ -54,6 +54,8 @@ Definition put {S E B} `{stateE S -< E} (s: S) : ctree E B unit :=
 Definition get {S E B} `{stateE S -< E} : ctree E B S :=
   CTree.trigger (subevent _ (@Get S)).
 
+(** The library's LTS states [CTree.Eq.Main.Trans.S] shadow [nat]'s successor; restore it. *)
+Abbreviation S := Datatypes.S.
 Abbreviation fin' n := (Fin.t (S n)).
 
 Create HintDb ctree.
@@ -105,8 +107,8 @@ Proof.
 Qed.
 
 Lemma guards_sbisim {E B : Type -> Type} {X : Type} n (t : ctree E B X) :
-  guards n t ~ t.
-Proof. induction n; cbn [guards]; [reflexivity | rewrite sb_guard; exact IHn]. Qed.
+  guards n t ≃ t.
+Proof. induction n; cbn [guards]; [reflexivity | rewrite sbisim_guard; exact IHn]. Qed.
 Lemma translate_guards {E F B : Type -> Type} {X : Type} (f : E ~> F) k (t : ctree E B X) :
   translate f (guards k t) ≅ guards k (translate f t).
 Proof.

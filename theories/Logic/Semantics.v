@@ -372,13 +372,16 @@ Proof. reflexivity. Qed.
 Lemma ticl_pure `{KMS : Kripke M E B} X : forall (t : M E B X) w,
   <( t,w |=L pure )> <-> w = Pure.
 Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intros ->; now split; constructor]. Qed.
-Lemma ticl_vis `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
-  <( t,w |=L vis p )> <-> vis_with p w.
+Lemma ticl_act `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
+  <( t,w |=L act p )> <-> act_with p w.
+Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
+Lemma ticl_pas `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
+  <( t,w |=L pas p )> <-> pas_with p w.
 Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
 Lemma ticl_ret `{KMS : Kripke M E B} X : forall (t : M E B X) w (p : X -> World E -> Prop),
   entails X true (CRet p) t w <-> exists x, p x w /\ anc (fun _ w => not_done w) (fun _ => done_of x w) t w.
 Proof. intros; rewrite unfold_entails; reflexivity. Qed.
-#[global] Hint Resolve ticl_now ticl_pure ticl_vis ticl_ret : ticl.
+#[global] Hint Resolve ticl_now ticl_pure ticl_act ticl_pas ticl_ret : ticl.
 
 Lemma ticl_an `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
   entails X b (Cx Q_A p r) t w <-> entails X false p t w /\ can_step t w /\ forall t' w', ktrans t w t' w' -> entails X b r t' w'.

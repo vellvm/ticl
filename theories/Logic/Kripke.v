@@ -64,22 +64,16 @@ Definition kripke_step `{Kripke M E B} {X}
 
 Ltac world_inv :=
   match goal with
-  | [H: @Obs ?E ?Y ?e ?x = ?w |- _] =>
-      dependent destruction H
-  | [H: @Pure ?E = ?w |- _] =>
-      dependent destruction H
-  | [H: @Done ?E ?X ?x = ?w |- _] =>
-      dependent destruction H
-  | [H: @Finish ?E ?Y ?X ?e ?v ?x = ?w |- _] =>
-      dependent destruction H
-  | [H: ?w = @Obs ?E ?Y ?e ?x |- _] =>
-      dependent destruction H
-  | [H: ?w = @Pure ?E |- _] =>
-      dependent destruction H
-  | [H: ?w = @Done ?E ?X ?x |- _] =>
-      dependent destruction H
-  | [H: ?w = @Finish ?E ?Y ?X ?e ?v ?x |- _] =>
-      dependent destruction H
+  | [H: @Live ?E ?o = ?w |- _] => dependent destruction H
+  | [H: @Done ?E ?X ?o ?x = ?w |- _] => dependent destruction H
+  | [H: ?w = @Live ?E ?o |- _] => dependent destruction H
+  | [H: ?w = @Done ?E ?X ?o ?x |- _] => dependent destruction H
+  | [H: @Pure ?E = ?o |- _] => dependent destruction H
+  | [H: @Pas ?E ?Y ?e = ?o |- _] => dependent destruction H
+  | [H: @Act ?E ?Y ?e ?v = ?o |- _] => dependent destruction H
+  | [H: ?o = @Pure ?E |- _] => dependent destruction H
+  | [H: ?o = @Pas ?E ?Y ?e |- _] => dependent destruction H
+  | [H: ?o = @Act ?E ?Y ?e ?v |- _] => dependent destruction H
   end.
 Global Hint Extern 2 => world_inv: ticl.
 

@@ -280,20 +280,20 @@ Module ME.
       R i m s ->
       (forall i m s,
           R i m s ->
-          <( {instr_sprog (SLoop i b) m}, {Obs (Log s) tt} |=L φ )> /\
-            <( {instr_sprog (b i) m}, {Obs (Log s) tt} |=R AX (φ AU ret {fun '(m', i') w' =>
-              exists s', w' = Obs (Log s') tt /\ R i' m' s' }) )>) ->
-      <( {instr_sprog (SLoop i b) m}, {Obs (Log s) tt} |=L AG φ )>.
+          <( {instr_sprog (SLoop i b) m}, {Act (Log s) tt} |=L φ )> /\
+            <( {instr_sprog (b i) m}, {Act (Log s) tt} |=R AX (φ AU ret {fun '(m', i') w' =>
+              exists s', w' = Act (Log s') tt /\ R i' m' s' }) )>) ->
+      <( {instr_sprog (SLoop i b) m}, {Act (Log s) tt} |=L AG φ )>.
   Proof.
     unfold instr_sprog; cbn.
     intros.
     eapply ag_state_iter with
       (R:=fun (i : X) (m : St) (w : WorldW SecObs) =>
-            exists s, w = Obs (Log s) tt /\
-              entails (St * unit) false φ (interp_state h_secE (denote_sprog (SLoop i b)) m) (Obs (Log s) tt) /\ 
+            exists s, w = Act (Log s) tt /\
+              entails (St * unit) false φ (interp_state h_secE (denote_sprog (SLoop i b)) m) (Act (Log s) tt) /\ 
               entails (St * X) true
-                <( AX (φ AU ret {fun '(m', i') w' => exists s', w' = Obs (Log s') tt /\ R i' m' s'}) )>
-                (interp_state h_secE (denote_sprog (b i)) m) (Obs (Log s) tt)); eauto with ticl.
+                <( AX (φ AU ret {fun '(m', i') w' => exists s', w' = Act (Log s') tt /\ R i' m' s'}) )>
+                (interp_state h_secE (denote_sprog (b i)) m) (Act (Log s) tt)); eauto with ticl.
     intros i' m' w' _ (s' & -> & Hb & HR); split; [exact Hb |].
     ticl_normalize.
     rewrite interp_state_bind.

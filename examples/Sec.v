@@ -59,11 +59,15 @@ Module Sec.
   Definition no_leak(i: Addr) (σ: St): Prop :=
     Nat.Even i -> exists v, lookup i σ = Some (L, v).
 
+  (** The observation, pending or answered, is safe. *)
+  Local Ltac safe_now :=
+    solve [csplit; eauto using sec_lte_L with ticl | cleft; csplit; eauto using sec_lte_L with ticl | cright; csplit; eauto using sec_lte_L with ticl].
+
   (* Safety property: All memory labels [ml] accessed by label [al] satisfy [al ≺ ml] *)
   Theorem ag_safety_sec {B: Type -> Type} `{HB: B2 -< B}: forall (secret: nat) (m: St),
       (forall i, no_leak i m) ->
-      <( {instr_sprog (B:=B) (sched secret) m}, {Obs (Log {| ml := L; al := L |}) tt}
-           |=L AG visW {fun obs => obs.(al) ⪯ obs.(ml)} )>.
+      <( {instr_sprog (B:=B) (sched secret) m}, {Act (Log {| ml := L; al := L |}) tt}
+           |=L AG (pasW {fun obs => obs.(al) ⪯ obs.(ml)} \/ actW {fun obs => obs.(al) ⪯ obs.(ml)}) )>.
   Proof.
     intros.    
     unfold sched. 
@@ -71,13 +75,13 @@ Module Sec.
       (R:=fun _ m obs => obs.(al) ⪯ obs.(ml) /\ forall i, no_leak i m); eauto with ticl.
     unfold no_leak in *.
     intros i m' s' (Hobs & Hm0).
-    split;[csplit; auto|].
+    split;[safe_now|].
     apply (an_sprog_br (suffix:=true)).
-    - csplit; eauto with ticl.
+    - safe_now.
     - (* Alice goes *)
       unfold alice.
-      eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m w => exists s'0 : SecObs,
-                                             w = Obs (Log s'0) tt /\ al s'0 ⪯ ml s'0
+      eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m (w: World _) => exists s'0 : SecObs,
+                                             w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
                                              /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl. 
       + intros [] * HR.
         cleft.
@@ -89,7 +93,7 @@ Module Sec.
         * (* Alice runs, [i] is even *)
           rewrite interp_state_trigger; cbn.
           change (Monad.bind ?a ?b) with (CTree.bind a b).
-          rewrite bind_ret_l, sb_guard.
+          rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
              intros Heven.
@@ -107,7 +111,7 @@ Module Sec.
         * (* Alice runs, [i] is odd *)
           rewrite interp_state_trigger; cbn.
           change (Monad.bind ?a ?b) with (CTree.bind a b).
-          rewrite bind_ret_l, sb_guard.
+          rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
              intros Heven.
@@ -123,17 +127,17 @@ Module Sec.
                now rewrite <- mapsto_lookup.
     - (* Bob runs, [i] is even *)
       unfold bob.
-      eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m w => exists s'0 : SecObs,
-                                           w = Obs (Log s'0) tt /\ al s'0 ⪯ ml s'0
+      eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m (w: World _) => exists s'0 : SecObs,
+                                           w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
                                            /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl.
       + intros [] * HR.
         cleft.
         apply axr_state_ret; eauto with ticl.
         destruct HR as (s_ & -> & ?); eauto with ticl.
       + eapply (ticl_sprog_call (b:=true)).        
-        eapply (au_cprog_bind_r (b:=true)) with (R:=fun _ m w =>
+        eapply (au_cprog_bind_r (b:=true)) with (R:=fun _ m (w: World _) =>
                                            exists s'0 : SecObs,
-                                             w = Obs (Log s'0) tt /\ al s'0 ⪯ ml s'0
+                                             w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
                                              /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl.
         * intros.
           cleft.
@@ -147,25 +151,23 @@ Module Sec.
              rewrite H1.
              change (Monad.bind ?a ?b) with (CTree.bind a b).
              rewrite bind_bind.
-             eapply (au_log (b:=true)); eauto with ticl.
-             ++ rewrite bind_ret_l, sb_guard.
-                cleft.
-                apply ret_ret; eauto with ticl.
-             ++ csplit; eauto with ticl.
+             eapply (au_log (b:=true)); [auto with ticl | safe_now | safe_now |].
+             rewrite bind_ret_l, sbisim_guard.
+             cleft.
+             apply ret_ret; eauto with ticl.
           -- (* Bob runs, [i] is odd *)
             rewrite interp_state_trigger; cbn.
             change (Monad.bind ?a ?b) with (CTree.bind a b).
             destruct (lookup (S i) m') eqn:Hlook.
             ++ destruct p as (l, a).
                rewrite bind_bind.
-               eapply (au_log (b:=true)); eauto with ticl.
-               ** rewrite bind_ret_l, sb_guard.
-                  cleft.
-                  apply ret_ret; eauto with ticl.
-                  eexists; intuition; eauto with ticl.
-                  apply sec_lte_L.
-               ** csplit; eauto with ticl.
-            ++ rewrite bind_ret_l, sb_guard.
+               eapply (au_log (b:=true)); [auto with ticl | safe_now | safe_now |].
+               rewrite bind_ret_l, sbisim_guard.
+               cleft.
+               apply ret_ret; eauto with ticl.
+               eexists; intuition; eauto with ticl.
+               apply sec_lte_L.
+            ++ rewrite bind_ret_l, sbisim_guard.
                cleft.
                apply ret_ret; eauto with ticl.
   Qed.

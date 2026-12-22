@@ -10,7 +10,7 @@ From Coinduction Require Import all.
 
 (** [rel], [step], [step in], [MonadBr], [inhabited], [sum_rel], [invert], [break]
     are provided by the [ctrees] library. *)
-From CTree Require Export Core.Utils.
+From CTree Require Export Utils.Utils.
 
 Generalizable All Variables.
 

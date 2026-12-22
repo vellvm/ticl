@@ -87,17 +87,32 @@ Section BasicLemmas.
     now rewrite ticl_or, (en_step (b:=b)).
   Qed.
 
-  (** A visible event satisfies [φ EU ψ] if and only if it satisfies [ψ]
-      or it satisfies [φ] and some response satisfies [φ EU ψ]. *)
-  Lemma eu_vis: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+  (** A visible event in an active world satisfies [φ EU ψ] if and only if it
+      satisfies [ψ] or it satisfies [φ] and, having asked, satisfies [φ EU ψ]. *)
+  Lemma eu_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
+      is_active w ->
       (entails X b ψ (Vis e k) w \/
          entails X false φ (Vis e k) w /\
-           exists (v: Y), entails X b (Cu Q_E φ ψ) (k v) (Obs e v)) <->
+           entails X b (Cu Q_E φ ψ) (Vis e k) (Pas e)) <->
         entails X b (Cu Q_E φ ψ) (Vis e k) w.
+  Proof.
+    intros * Ha; symmetry.
+    rewrite (equiv_eu_en (b:=b)) at 1.
+    now rewrite ticl_or, en_vis_ask by exact Ha.
+  Qed.
+
+  (** A visible event that asked satisfies [φ EU ψ] if and only if it satisfies [ψ]
+      or it satisfies [φ] and some answer satisfies [φ EU ψ]. *)
+  Lemma eu_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
+      (φ: ticll E) (ψ: ticl_at E X b),
+      (entails X b ψ (Vis e k) (Pas e) \/
+         entails X false φ (Vis e k) (Pas e) /\
+           exists (v: Y), entails X b (Cu Q_E φ ψ) (k v) (Act e v)) <->
+        entails X b (Cu Q_E φ ψ) (Vis e k) (Pas e).
   Proof.
     intros; symmetry.
     rewrite (equiv_eu_en (b:=b)) at 1.
-    now rewrite ticl_or, (en_vis (b:=b)).
+    now rewrite ticl_or, (en_vis_rcv (b:=b)).
   Qed.
 End BasicLemmas.

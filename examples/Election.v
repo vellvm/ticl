@@ -68,19 +68,18 @@ Module ElectionDefs(C: Cyclic).
       end.
   
   Lemma aur_recv: forall (x: Id) (ms: Mails) w,
-      not_done w ->
+      is_active w ->
       <( {interp_state h_netE (recv x) ms}, w |=R
-           AF (ret= {(ms, ms $ x)} {Obs (Log (ms $ x)) tt}) )>.
+           AF (ret= {(ms, ms $ x)} {Act (Log (ms $ x)) tt}) )>.
   Proof.
     intros.
     unfold recv.
     rewrite interp_state_trigger; cbn.
     rewrite bind_bind.
-    apply (au_log (b:=true)).
-    - rewrite bind_ret_l, sb_guard.
-      cleft.
-      apply ret_ret; eauto with ticl.
-    - csplit; eauto with ticl.
+    apply (au_log (b:=true)); [assumption | csplit; eauto with ticl | csplit; eauto with ticl |].
+    rewrite bind_ret_l, sbisim_guard.
+    cleft.
+    apply ret_ret; eauto with ticl.
   Qed.
 
   Lemma aur_send: forall (x: Id) (ms: Mails) (m: msg) w,
@@ -91,7 +90,7 @@ Module ElectionDefs(C: Cyclic).
     intros.
     unfold send.
     rewrite interp_state_trigger; cbn.
-    rewrite bind_ret_l, sb_guard.
+    rewrite bind_ret_l, sbisim_guard.
     cleft.
     apply ret_ret; eauto with ticl.
   Qed.
@@ -174,7 +173,7 @@ Module Election3.
     {{ Candidate id3, Candidate id1, Candidate id2 }}.
 
   Lemma aur_elect: forall w (m' m: Mails) (i: Id) m',
-    not_done w ->
+    is_active w ->
     match m $ i with
     | Candidate candidate =>
         match Fin_compare candidate i with (* candidate < id *)
@@ -187,7 +186,7 @@ Module Election3.
         end
     | Elected leader => m' = (m @ (next i) := (Elected leader))
     end ->
-    <( {interp_state h_netE (elect i) m}, {w} |=R AF (ret= {(m', tt)} {Obs (Log (m $ i)) tt}) )>.
+    <( {interp_state h_netE (elect i) m}, {w} |=R AF (ret= {(m', tt)} {Act (Log (m $ i)) tt}) )>.
   Proof.
     intros.
     unfold elect.
@@ -211,11 +210,11 @@ Module Election3.
       eauto with ticl; try eexists; intuition; try simp next; eauto with ticl].
 
   Lemma election3_liveness:
-    <( {interp_state h_netE elect_sched mailboxes}, Pure |=L AF visW {fun msg => msg = Elected id3} )>.
+    <( {interp_state h_netE elect_sched mailboxes}, Pure |=L AF actW {fun msg => msg = Elected id3} )>.
   Proof.
     intros.
     unfold elect_sched, mailboxes.
-    eapply (au_state_bind_r h_netE _ (b:=false)) with (R:=fun _ σ' w' => σ' = mailboxes /\ w' = Pure).
+    eapply (au_state_bind_r h_netE _ (b:=false)) with (R:=fun _ σ' (w': World _) => σ' = mailboxes /\ w' = Pure).
     - cright.
       unfold branchS; apply (an_state_brS h_netE _ (b:=true)) with (y:=Fin.F1); split.
       + csplit; eauto with ticl.
@@ -225,14 +224,14 @@ Module Election3.
       unfold mailboxes.
       (* iter loop *)
       eapply aul_state_iter_split_nat
-        with (Ri:=fun i ms w => (* Intermediate goal, full [Candidate id3] propagation *)
-                    w = Obs (Log (Candidate id3)) tt /\
+        with (Ri:=fun i ms (w: WorldW msg) => (* Intermediate goal, full [Candidate id3] propagation *)
+                    w = Act (Log (Candidate id3)) tt /\
                       i = id3 /\
                       ms = {{ Candidate id3, Candidate id3, Candidate id3 }})
              (R:=fun (i: Id) (ms: Mails) (w: WorldW msg) =>
                    match w with
-                   | Pure => i = x /\ ms = mailboxes
-                   | Obs (Log (Candidate p)) tt => 
+                   | Live Pure => i = x /\ ms = mailboxes
+                   | Live (Act (Log (Candidate p)) tt) =>
                        match (i, p) return _ = fin' 2 -> _ = fin' 2 -> Prop with
                        | (id2, id3) => fun _ _ => ms = {{ Candidate id3, Candidate id3, Candidate id2 }}
                        | (id3, id1) => fun _ _ => ms = {{ Candidate id3, Candidate id1, Candidate id2 }}
@@ -246,7 +245,7 @@ Module Election3.
       intros; intuition; subst.
       rename σ into m.
       unfold mailboxes.
-      inv H.
+      inv H; destruct o as [| ? ? | ? e v]; try contradiction.
       * destruct H0 as (-> & ->).
         unfold mailboxes.
         ddestruction3 x; right.
