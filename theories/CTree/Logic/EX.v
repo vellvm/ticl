@@ -132,7 +132,7 @@ Section WriterLemmas.
   (** Convenience lemma for the [EX] operator and the [log] event: ask, then receive. *)
   Lemma exr_log{S}: forall (x: S) w,
       is_active w ->
-      <( {log x: ctreeW S B unit}, w |=R EX (EX ret=tt {Act (Log x) tt}) )>.
+      <( {log x: ctreeW S B unit}, w |=R EX (EX ret=tt {Observed x}) )>.
   Proof.
     intros; ticl_normalize.
     unfold log, CTree.trigger.

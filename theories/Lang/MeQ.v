@@ -144,7 +144,7 @@ Module ME.
         is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
         <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
-        <( {instr_prog CPop (h::ts)}, w |=R φ AN (φ AN ret= {(ts, Some h)} {Act (Log h) tt}) )>.
+        <( {instr_prog CPop (h::ts)}, w |=R φ AN (φ AN ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.
@@ -160,7 +160,7 @@ Module ME.
         is_active w ->
         <( {log h: ctreeW T B unit}, w |=L φ )> ->
         <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
-        <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Act (Log h) tt} )>.
+        <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Observed h} )>.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.
@@ -176,7 +176,7 @@ Module ME.
     Lemma axr_pop_cons: forall w h ts (φ : ticll (writerE T)),
         is_active w ->
         <( {log h: ctreeW T B unit}, {Pas (Log h)} |=L φ )> ->
-        <( {instr_prog CPop (h::ts)}, w |=R AX (φ AU ret= {(ts, Some h)} {Act (Log h) tt}) )>.
+        <( {instr_prog CPop (h::ts)}, w |=R AX (φ AU ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
       intros; unfold instr_prog; cbn.
       unfold_trigger.

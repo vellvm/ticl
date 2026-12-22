@@ -46,7 +46,7 @@ Module Queue.
 
   Theorem rotate_agaf_pop {B: Type -> Type}: forall q i (nl: T),
       find_index (@rel_dec T eq HDec) nl q = Some i ->
-      <( {instr_prog (B:=B) rotate q}, Pure |=L AG AF actW {fun h => h = nl} )>.
+      <( {instr_prog (B:=B) rotate q}, Pure |=L AG AF obs {fun h => h = nl} )>.
   Proof.
     intros.
     unfold rotate; cbn. 

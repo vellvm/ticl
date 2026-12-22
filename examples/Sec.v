@@ -66,13 +66,13 @@ Module Sec.
   (* Safety property: All memory labels [ml] accessed by label [al] satisfy [al ≺ ml] *)
   Theorem ag_safety_sec {B: Type -> Type} `{HB: B2 -< B}: forall (secret: nat) (m: St),
       (forall i, no_leak i m) ->
-      <( {instr_sprog (B:=B) (sched secret) m}, {Act (Log {| ml := L; al := L |}) tt}
-           |=L AG (pasW {fun obs => obs.(al) ⪯ obs.(ml)} \/ actW {fun obs => obs.(al) ⪯ obs.(ml)}) )>.
+      <( {instr_sprog (B:=B) (sched secret) m}, {Observed {| ml := L; al := L |} }
+           |=L AG (pas {fun _ '(Log o) => o.(al) ⪯ o.(ml)} \/ obs {fun o => o.(al) ⪯ o.(ml)}) )>.
   Proof.
     intros.    
     unfold sched. 
     apply ag_sprog_invariance with
-      (R:=fun _ m obs => obs.(al) ⪯ obs.(ml) /\ forall i, no_leak i m); eauto with ticl.
+      (R:=fun _ m o => o.(al) ⪯ o.(ml) /\ forall i, no_leak i m); eauto with ticl.
     unfold no_leak in *.
     intros i m' s' (Hobs & Hm0).
     split;[safe_now|].
@@ -81,7 +81,7 @@ Module Sec.
     - (* Alice goes *)
       unfold alice.
       eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m (w: World _) => exists s'0 : SecObs,
-                                             w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
+                                             w = Observed s'0 /\ al s'0 ⪯ ml s'0
                                              /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl. 
       + intros [] * HR.
         cleft.
@@ -128,7 +128,7 @@ Module Sec.
     - (* Bob runs, [i] is even *)
       unfold bob.
       eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m (w: World _) => exists s'0 : SecObs,
-                                           w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
+                                           w = Observed s'0 /\ al s'0 ⪯ ml s'0
                                            /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl.
       + intros [] * HR.
         cleft.
@@ -137,7 +137,7 @@ Module Sec.
       + eapply (ticl_sprog_call (b:=true)).        
         eapply (au_cprog_bind_r (b:=true)) with (R:=fun _ m (w: World _) =>
                                            exists s'0 : SecObs,
-                                             w = Act (Log s'0) tt /\ al s'0 ⪯ ml s'0
+                                             w = Observed s'0 /\ al s'0 ⪯ ml s'0
                                              /\ (forall i0 : Addr, no_leak i0 m)); eauto with ticl.
         * intros.
           cleft.

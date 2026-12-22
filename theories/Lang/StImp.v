@@ -194,38 +194,23 @@ Module StImp.
   Notation "t1 ;;; t2" := (CSeq t1 t2) (in custom stimp at level 62, right associativity): stimp_scope.
   
   Notation "'var' x '=' c" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-                       match pat in writerE _ Y return Y -> Prop with
-                       | Log ctx => fun 'tt => lookup x ctx = Some c
-                       end)))
+    (CNow (obs_with (fun ctx => lookup x ctx = Some c)))
       (in custom ticl at level 75): ticl_scope.
 
   Notation "'var' x '<' c" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-                       match pat in writerE _ Y return Y -> Prop with
-                       | Log ctx => fun 'tt => assert1 x ctx (fun v => v < c)
-                       end)))
+    (CNow (obs_with (fun ctx => assert1 x ctx (fun v => v < c))))
       (in custom ticl at level 75): ticl_scope.
 
   Notation "'var' x '<=' c" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-                       match pat in writerE _ Y return Y -> Prop with
-                       | Log ctx => fun 'tt => assert1 x ctx (fun v => v <= c)
-                       end)))
+    (CNow (obs_with (fun ctx => assert1 x ctx (fun v => v <= c))))
       (in custom ticl at level 75): ticl_scope.
 
   Notation "'var' x '>' c" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-                       match pat in writerE _ Y return Y -> Prop with
-                       | Log ctx => fun 'tt => assert1 x ctx (fun v => v > c)
-                       end)))
+    (CNow (obs_with (fun ctx => assert1 x ctx (fun v => v > c))))
       (in custom ticl at level 75): ticl_scope.
 
   Notation "'var' x '>=' c" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-                       match pat in writerE _ Y return Y -> Prop with
-                       | Log ctx => fun 'tt => assert1 x ctx (fun v => v >= c)
-                       end)))
+    (CNow (obs_with (fun ctx => assert1 x ctx (fun v => v >= c))))
       (in custom ticl at level 75): ticl_scope.
 
   Section Lemmas.
@@ -240,7 +225,7 @@ Module StImp.
     (** Utility lemmas *)
     Lemma var_eq{X}: forall (p: ctreeW Ctx B X) c v m,
         lookup c m = Some v ->      
-        <( p, {Act (Log m) tt} |=L var c = v )>.
+        <( p, {Observed m} |=L var c = v )>.
     Proof.
       intros.
       apply ticl_act; eauto with ticl. 
@@ -249,7 +234,7 @@ Module StImp.
     Lemma var_ge{X}: forall (p: ctreeW Ctx B X) c v v' m,
         v' >= v ->
         lookup c m = Some v' ->
-        <( p, {Act (Log m) tt} |=L var c >= v )>.
+        <( p, {Observed m} |=L var c >= v )>.
     Proof.
       intros.
       apply ticl_act.
@@ -260,7 +245,7 @@ Module StImp.
     Lemma var_le{X}: forall (p: ctreeW Ctx B X) c v v' m,
         v' <= v ->
         lookup c m = Some v' ->
-        <( p, {Act (Log m) tt} |=L var c <= v )>.
+        <( p, {Observed m} |=L var c <= v )>.
     Proof.
       intros.
       apply ticl_act.
@@ -349,7 +334,7 @@ Module StImp.
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, {Pas (Log (add x r ctx))} |=L ψ )> ->
-        <( {instr_prog [[ x := a ]] ctx}, w |=R ψ AU ret= {(add x r ctx, tt)} {Act (Log (add x r ctx)) tt} )>.
+        <( {instr_prog [[ x := a ]] ctx}, w |=R ψ AU ret= {(add x r ctx, tt)} {Observed (add x r ctx)} )>.
     Proof.
       unfold instr_prog, instr_exp.
       intros * Hexp Ha Hψ Hψ'; cbn.
@@ -370,7 +355,7 @@ Module StImp.
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, {Pas (Log (add x r ctx))} |=L ψ )> ->
-        entails (Ctx * unit) suffix φ (Ret (add x r ctx, tt): ctreeW Ctx B (Ctx * unit)) (Act (Log (add x r ctx)) tt) ->
+        entails (Ctx * unit) suffix φ (Ret (add x r ctx, tt): ctreeW Ctx B (Ctx * unit)) (Observed (add x r ctx)) ->
         entails (Ctx * unit) suffix (Cu Q_A ψ φ) (instr_prog [[ x := a ]] ctx) w.
     Proof.
       unfold instr_prog, instr_exp.
@@ -475,29 +460,29 @@ Module StImp.
         to the level of StImp programs. *)
     Theorem aul_cprog_while ctx (t: CProg) Ri f c (φ ψ : ticllW Ctx):
       Ri ctx ->
-      <( {instr_comp c ctx}, {Act (Log ctx) tt} |=R ret={(ctx, true)} {Act (Log ctx) tt} )> ->
+      <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, true)} {Observed ctx} )> ->
       (forall ctx,
           Ri ctx ->        
-          exists (b: bool), <( {instr_comp c ctx}, {Act (Log ctx) tt} |=R ret={(ctx, b)} {Act (Log ctx) tt} )> /\
+          exists (b: bool), <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, b)} {Observed ctx} )> /\
             if b then
-              <( {instr_prog t ctx}, {Act (Log ctx) tt} |=L φ AU ψ )> \/ 
-                <( {instr_prog t ctx}, {Act (Log ctx) tt} |=R φ AU ret {fun '(ctx', _) w' =>
-                                              w' = Act (Log ctx') tt /\ Ri ctx' /\ f ctx' < f ctx} )>
+              <( {instr_prog t ctx}, {Observed ctx} |=L φ AU ψ )> \/ 
+                <( {instr_prog t ctx}, {Observed ctx} |=R φ AU ret {fun '(ctx', _) w' =>
+                                              w' = Observed ctx' /\ Ri ctx' /\ f ctx' < f ctx} )>
             else
-              <( {Ret (ctx, inr unit tt): ctreeW Ctx B (Ctx * (unit + unit))}, {Act (Log ctx) tt} |=L ψ )>) ->
-        <( {instr_prog [[ while c do t done ]] ctx}, {Act (Log ctx) tt} |=L φ AU ψ )>.
+              <( {Ret (ctx, inr unit tt): ctreeW Ctx B (Ctx * (unit + unit))}, {Observed ctx} |=L ψ )>) ->
+        <( {instr_prog [[ while c do t done ]] ctx}, {Observed ctx} |=L φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp.
       intros HR Hb H.
       eapply au_state_iter_prefix_nat with
         (Ri:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
-               w = Act (Log ctx) tt /\
+               w = Observed ctx /\
                exists (b: bool),
                  entails (Ctx * bool) true (CRet (fun r' w' => (ctx,b) = r' /\ w = w')) (instr_stateE (cdenote_comp c) ctx) w /\
                    if b then
                      entails (Ctx * unit) false (Cu Q_A φ ψ) (instr_stateE (cdenote_prog t) ctx) w \/
                        entails (Ctx * unit) true (Cu Q_A φ (CRet (fun '(ctx', _) w' =>
-                         w' = Act (Log ctx') tt /\ Ri ctx' /\ f ctx' < f ctx))) (instr_stateE (cdenote_prog t) ctx) w
+                         w' = Observed ctx' /\ Ri ctx' /\ f ctx' < f ctx))) (instr_stateE (cdenote_prog t) ctx) w
                    else
                      entails (Ctx * (unit + unit)) false ψ (Ret (ctx, inr unit tt): ctreeW Ctx B (Ctx * (unit + unit))) w)
         (f:= fun _ ctx _ => f ctx); eauto with ticl.
@@ -512,7 +497,7 @@ Module StImp.
           * right.
             eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
             -- cleft; eauto with ticl.
-            -- eapply au_state_bind_r with (R:=fun _ ctx'0 (w': World _) => w' = Act (Log ctx'0) tt /\ Ri ctx'0 /\ f ctx'0 < f ctx'); eauto with ticl.
+            -- eapply au_state_bind_r with (R:=fun _ ctx'0 (w': World _) => w' = Observed ctx'0 /\ Ri ctx'0 /\ f ctx'0 < f ctx'); eauto with ticl.
                intros [] ctx_ w_ (-> & HR_ & Hf).
                apply (au_state_ret _ _ (b:=true)).
                apply ret_ret; eauto with ticl.
@@ -530,34 +515,34 @@ Module StImp.
         to the level of StImp programs. *)
     Theorem aur_cprog_while_termination ctx (t: CProg) Ri f c (φ : ticllW Ctx) (ψ : ticlrW Ctx (Ctx * unit)) b:
         Ri ctx ->
-        <( {instr_comp c ctx}, {Act (Log ctx) tt} |=R ret={(ctx, b)} {Act (Log ctx) tt} )> ->
+        <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, b)} {Observed ctx} )> ->
         (forall ctx,
             Ri ctx ->
-            exists (b: bool), <( {instr_comp c ctx}, {Act (Log ctx) tt} |=R ret={(ctx, b)} {Act (Log ctx) tt} )> /\
+            exists (b: bool), <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, b)} {Observed ctx} )> /\
             if b then
-              <( {instr_prog t ctx}, {Act (Log ctx) tt} |=R φ AU ret {fun '(ctx', _) w' => w' = Act (Log ctx') tt /\ Ri ctx' /\ f ctx' < f ctx} )>
+              <( {instr_prog t ctx}, {Observed ctx} |=R φ AU ret {fun '(ctx', _) w' => w' = Observed ctx' /\ Ri ctx' /\ f ctx' < f ctx} )>
             else
-              <( {Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)}, {Act (Log ctx) tt} |=R ψ )>) ->
-        <( {instr_prog [[ while c do t done ]] ctx}, {Act (Log ctx) tt} |=R φ AU ψ )>.
+              <( {Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)}, {Observed ctx} |=R ψ )>) ->
+        <( {instr_prog [[ while c do t done ]] ctx}, {Observed ctx} |=R φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; intros.
       eapply au_state_iter_nat with
         (Ri:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
-               w = Act (Log ctx) tt /\
+               w = Observed ctx /\
                exists b : bool,
-                 entails (Ctx * bool) true (CRet (fun r' w' => (ctx,b) = r' /\ @eq (World _) (Act (Log ctx) tt) w')) (instr_stateE (cdenote_comp c) ctx) (Act (Log ctx) tt) /\
+                 entails (Ctx * bool) true (CRet (fun r' w' => (ctx,b) = r' /\ @eq (World _) (Observed ctx) w')) (instr_stateE (cdenote_comp c) ctx) (Observed ctx) /\
                    (if b
                     then
                       entails (Ctx * unit) true (Cu Q_A φ (CRet (fun '(ctx', _) (w' : WorldW Ctx) =>
-                        w' = Act (Log ctx') tt /\ Ri ctx' /\ f ctx' < f ctx))) (instr_stateE (cdenote_prog t) ctx) (Act (Log ctx) tt)
-                    else entails (Ctx * unit) true ψ (Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)) (Act (Log ctx) tt)))
+                        w' = Observed ctx' /\ Ri ctx' /\ f ctx' < f ctx))) (instr_stateE (cdenote_prog t) ctx) (Observed ctx)
+                    else entails (Ctx * unit) true ψ (Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)) (Observed ctx)))
         (f:= fun _ ctx _ => f ctx); eauto with ticl.
       - intros [] ctx' w' Hd (-> & b' & Hb' & HR).
         eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
         + cleft; eauto with ticl.
         + destruct b'.
           * (* true *)
-            eapply au_state_bind_r with (R:=fun _ ctx'0 (w': World _) => w' = Act (Log ctx'0) tt /\ Ri ctx'0 /\ f ctx'0 < f ctx'); eauto with ticl.
+            eapply au_state_bind_r with (R:=fun _ ctx'0 (w': World _) => w' = Observed ctx'0 /\ Ri ctx'0 /\ f ctx'0 < f ctx'); eauto with ticl.
             intros [] ctx_ w_ (-> & HR_ & Hf).
             apply (au_state_ret _ _ (b:=true)); apply ret_ret; intuition.
             -- constructor.
@@ -573,19 +558,19 @@ Module StImp.
         R ctx ->      
         (forall ctx,
             R ctx ->
-            <( {instr_prog [[while c do t done ]] ctx}, {Act (Log ctx) tt} |=L φ )> /\
-            <( {instr_comp c ctx}, {Act (Log ctx) tt} |=R ret={(ctx, true)} {Act (Log ctx) tt} )>  /\            
-            <( {instr_prog t ctx}, {Act (Log ctx) tt} |=R AX (φ AU ret {fun '(ctx', _) w' => w' = Act (Log ctx') tt /\ R ctx'}) )>) ->
-      <( {instr_prog [[ while c do t done ]] ctx}, {Act (Log ctx) tt} |=L AG φ )>.
+            <( {instr_prog [[while c do t done ]] ctx}, {Observed ctx} |=L φ )> /\
+            <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, true)} {Observed ctx} )>  /\            
+            <( {instr_prog t ctx}, {Observed ctx} |=R AX (φ AU ret {fun '(ctx', _) w' => w' = Observed ctx' /\ R ctx'}) )>) ->
+      <( {instr_prog [[ while c do t done ]] ctx}, {Observed ctx} |=L AG φ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
       eapply ag_state_iter with (R:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
-                                      w = Act (Log ctx) tt /\
+                                      w = Observed ctx /\
                                       entails (Ctx * unit) false φ (instr_prog [[while c do t done ]] ctx) w /\
                                       entails (Ctx * bool) true (CRet (fun r' w' => (ctx,true) = r' /\ w = w')) (instr_comp c ctx) w /\
                                       entails (Ctx * unit) true (Cx Q_A (CNow (fun _ => True)) (Cu Q_A φ (CRet (fun '(ctx', _) w' =>
-                                        w' = Act (Log ctx') tt /\ R ctx')))) (instr_prog t ctx) w); eauto with ticl.
+                                        w' = Observed ctx' /\ R ctx')))) (instr_prog t ctx) w); eauto with ticl.
       - intros [] ctx' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply ticl_bind_ret_eq; eauto with ticl.

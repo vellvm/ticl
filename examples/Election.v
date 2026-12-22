@@ -70,7 +70,7 @@ Module ElectionDefs(C: Cyclic).
   Lemma aur_recv: forall (x: Id) (ms: Mails) w,
       is_active w ->
       <( {interp_state h_netE (recv x) ms}, w |=R
-           AF (ret= {(ms, ms $ x)} {Act (Log (ms $ x)) tt}) )>.
+           AF (ret= {(ms, ms $ x)} {Observed (ms $ x)}) )>.
   Proof.
     intros.
     unfold recv.
@@ -186,7 +186,7 @@ Module Election3.
         end
     | Elected leader => m' = (m @ (next i) := (Elected leader))
     end ->
-    <( {interp_state h_netE (elect i) m}, {w} |=R AF (ret= {(m', tt)} {Act (Log (m $ i)) tt}) )>.
+    <( {interp_state h_netE (elect i) m}, {w} |=R AF (ret= {(m', tt)} {Observed (m $ i)}) )>.
   Proof.
     intros.
     unfold elect.
@@ -210,7 +210,7 @@ Module Election3.
       eauto with ticl; try eexists; intuition; try simp next; eauto with ticl].
 
   Lemma election3_liveness:
-    <( {interp_state h_netE elect_sched mailboxes}, Pure |=L AF actW {fun msg => msg = Elected id3} )>.
+    <( {interp_state h_netE elect_sched mailboxes}, Pure |=L AF obs {fun msg => msg = Elected id3} )>.
   Proof.
     intros.
     unfold elect_sched, mailboxes.
@@ -225,13 +225,13 @@ Module Election3.
       (* iter loop *)
       eapply aul_state_iter_split_nat
         with (Ri:=fun i ms (w: WorldW msg) => (* Intermediate goal, full [Candidate id3] propagation *)
-                    w = Act (Log (Candidate id3)) tt /\
+                    w = Observed (Candidate id3) /\
                       i = id3 /\
                       ms = {{ Candidate id3, Candidate id3, Candidate id3 }})
              (R:=fun (i: Id) (ms: Mails) (w: WorldW msg) =>
                    match w with
                    | Live Pure => i = x /\ ms = mailboxes
-                   | Live (Act (Log (Candidate p)) tt) =>
+                   | Live (Observed (Candidate p)) =>
                        match (i, p) return _ = fin' 2 -> _ = fin' 2 -> Prop with
                        | (id2, id3) => fun _ _ => ms = {{ Candidate id3, Candidate id3, Candidate id2 }}
                        | (id3, id1) => fun _ _ => ms = {{ Candidate id3, Candidate id1, Candidate id2 }}

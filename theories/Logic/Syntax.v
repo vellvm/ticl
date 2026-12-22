@@ -107,6 +107,17 @@ Definition contramap {E : Type -> Type} {X Y : Type}
     (f : Y -> X) : ticlr E X -> ticlr E Y :=
   map_ret (fun p y w => p (f y) w).
 
+(** * Writer observations *)
+(** The last answered event is [Log s] and [R s] holds. *)
+Abbreviation obs_with R :=
+  (act_with (fun Y (pat : writerE _ Y) =>
+     match pat in writerE _ Y return Y -> Prop with
+     | Log v => fun 'tt => R v
+     end)).
+
+(** The world right after [Log s] was answered. *)
+Abbreviation Observed s := (Act (Log s) tt).
+
 (** * One grammar for formulas and judgments. Constructor indices enforce sorts. *)
 Bind Scope ticl_scope with ticl.
 Module TiclNotations.
@@ -128,16 +139,8 @@ Module TiclNotations.
     (in custom ticl at level 74) : ticl_scope.
   Notation "'pas' R" := (CNow (pas_with R))
     (in custom ticl at level 74) : ticl_scope.
-  Notation "'actW' R" :=
-    (CNow (act_with (fun Y (pat : writerE _ Y) =>
-      match pat in writerE _ Y return Y -> Prop with
-      | Log v => fun 'tt => R v
-      end))) (in custom ticl at level 74) : ticl_scope.
-  Notation "'pasW' R" :=
-    (CNow (pas_with (fun Y (pat : writerE _ Y) =>
-      match pat with
-      | Log v => R v
-      end))) (in custom ticl at level 74) : ticl_scope.
+  Notation "'obs' R" := (CNow (obs_with R))
+    (in custom ticl at level 74) : ticl_scope.
   Notation "'ret' R" := (CRet R) (in custom ticl at level 74) : ticl_scope.
   Notation "'ret=' r w" := (CRet (fun r' w' => r = r' /\ @eq (World _) w w'))
     (in custom ticl at level 74) : ticl_scope.

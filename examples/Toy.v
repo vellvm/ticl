@@ -49,7 +49,7 @@ Module P25.
   (** StImp is deterministic: the branch signature [B] is arbitrary. *)
   Lemma toy_spec {B: Type -> Type}: forall cval N,
       let init := add c cval empty in
-      <( {instr_prog (B:=B) toy init}, {Act (Log init) tt} |=L var c <= N \/ AF (var r >= N) )>.
+      <( {instr_prog (B:=B) toy init}, {Observed init} |=L var c <= N \/ AF (var r >= N) )>.
   Proof.
     intros.
     assert (Hcr: c<>r) by (intro Hcontra; inv Hcontra).
