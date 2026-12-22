@@ -18,15 +18,22 @@ secure memory, and distributed consensus.
 
 # Building
 
-Dependencies are
-- Rocq 9.0.0
-- dune (from opam)
-- odoc (from opam)
-- rocq-equations (from opam)
-- rocq-ext-lib (https://github.com/elefthei/coinduction)
-- The coinduction library (https://github.com/elefthei/coinduction)
+TICL's model is the choice tree (`ctree`) of the [ctrees](https://github.com/vellvm/ctrees)
+library, branch `rocq9.3`. Dependencies are
+- Rocq 9.3 (`rocq-core`, `rocq-stdlib`)
+- dune 3.25 (from opam)
+- rocq-ctree (`vellvm/ctrees`, branch `rocq9.3`) and rocq-itree
+  (`DeepSpec/InteractionTrees`, branch `new-coinduction-opam`); both are pinned in
+  `rocq-ticl.opam`
+- rocq-coinduction, rocq-equations, rocq-relation-algebra, coq-ext-lib (from opam)
 
+Install them into the current opam switch with
+```sh
+opam repo add rocq-released https://rocq-prover.org/opam/released
+opam install --deps-only .
+```
 Then use `make` in the root directory to build `TICL` and `make install` to install it.
+See `INSTALL.md` for details.
 
 # Documentation
 
