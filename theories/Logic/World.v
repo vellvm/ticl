@@ -4,96 +4,96 @@ From Stdlib Require Import
   Classes.Morphisms.
 
 From TICL Require Import
-  Events.Core.
+  Utils.Utils.
 
 Generalizable All Variables.
 
-Variant World (E:Type@{eff}) `{Encode E} :=
+(** * Kripke worlds over an indexed event signature [E : Type -> Type] *)
+
+(** What the environment last saw: nothing ([Pure]), a question [e] whose
+    answer is pending ([Pas e]), or the answer [v] to question [e] ([Act e v]). *)
+Variant Obs (E: Type -> Type) :=
   | Pure
-  | Obs (e : E) (v : encode e)
-  | Done {X} (x: X)
-  | Finish {X} (e: E) (v: encode e) (x: X).    
+  | Pas {Y} (e : E Y)
+  | Act {Y} (e : E Y) (v : Y).
+Create HintDb ticl.
+Global Hint Constructors Obs: ticl.
+
+Arguments Pure {E}.
+Arguments Pas {E} {Y} e.
+Arguments Act {E} {Y} e v.
+
+(** A world is an observation plus the returned value once the computation is
+    done: [Live o] is "(o, no return yet)", [Done o x] is "(o, returned x)". *)
+Variant World (E: Type -> Type) :=
+  | Live (o : Obs E)
+  | Done {X} (o : Obs E) (x : X).
 Global Hint Constructors World: ticl.
 
-Arguments Pure {E} {_}.
-Arguments Obs {E} {_} e v.
-Arguments Done {E} {_} {X} x.
-Arguments Finish {E} {_} {X} e v x.
+Arguments Live {E} o.
+Arguments Done {E} {X} o x.
+Coercion Live : Obs >-> World.
 
-Variant not_pure `{Encode E}: World E -> Prop :=
-  | NotPureObs: forall (e: E) (v: encode e),
-      not_pure (Obs e v)
-  | NotPureFinish {X}: forall (e: E) (v: encode e) (x: X),
-      not_pure (Finish e v x).
-Global Hint Constructors not_pure: ticl.
+Variant act_with {E} (R: forall Y, E Y -> Y -> Prop) : World E -> Prop :=
+  | ActWith {Y}: forall (e: E Y) (v: Y),
+      R Y e v -> act_with R (Live (Act e v)).
+Global Hint Constructors act_with: ticl.
 
-Variant is_pure `{Encode E}: World E -> Prop :=
-  | IsPurePure:
-      is_pure Pure
-  | IsPureDone {X}: forall (x: X),
-      is_pure (Done x).
-Global Hint Constructors is_pure: ticl.
+Variant pas_with {E} (R: forall Y, E Y -> Prop) : World E -> Prop :=
+  | PasWith {Y}: forall (e: E Y),
+      R Y e -> pas_with R (Live (Pas e)).
+Global Hint Constructors pas_with: ticl.
 
-Variant vis_with `{Encode E} (R: forall e, encode e -> Prop) : World E -> Prop :=
-  | VisWithVis: forall (e: E) (v: encode e),
-      R e v -> vis_with R (Obs e v).
-Global Hint Constructors vis_with: ticl.
-
-Variant done_with `{Encode E} {X} (R: X -> World E -> Prop): World E -> Prop :=
-  | DoneWithDone: forall (x: X),
-      R x Pure -> done_with R (Done x)
-  | DoneWithFinish: forall (e: E) (v: encode e) (x: X),
-      R x (Obs e v) -> done_with R (Finish e v x).
+Variant done_with {E} {X} (R: X -> World E -> Prop): World E -> Prop :=
+  | DoneWith (o: Obs E) (x: X): R x (Live o) -> done_with R (Done o x).
 Global Hint Constructors done_with: ticl.
 
-Definition done_eq `{Encode E} {X} (x: X): World E -> Prop :=
-  @done_with E H X (fun x' w' => x = x').
+(** Terminal postconditions are covariant without changing their predecessor world. *)
+Lemma done_with_mono {E X} (P Q : X -> World E -> Prop) :
+  (forall x w, P x w -> Q x w) ->
+  forall wd, done_with P wd -> done_with Q wd.
+Proof.
+  intros HPQ wd H; destruct H; constructor; now apply HPQ.
+Qed.
 
-Variant done_of `{Encode E} {X} (x: X): relation (World E) :=
-  | PureWithDone:
-      done_of x Pure (Done x)
-  | ObsWithFinish: forall (e: E) (v: encode e),
-      done_of x (Obs e v) (Finish e v x).
+Definition done_eq {E} {X} (x: X): World E -> Prop :=
+  @done_with E X (fun x' w' => x = x').
+
+Variant done_of {E} {X} (x: X): relation (World E) :=
+  | DoneOf (o: Obs E): done_of x (Live o) (Done o x).
 Global Hint Constructors done_of: ticl.
 
-Lemma done_of_eq`{Encode E} {X}: forall (x: X) w wd,
+Lemma done_of_eq {E} {X}: forall (x: X) (w wd: World E),
     done_of x w wd <-> done_with (fun x' w' => x = x' /\ w = w') wd.
 Proof.
-  split; intros; inversion H0; intuition auto with ticl; subst; constructor.
+  split; intros H; inversion H; intuition auto with ticl; subst; constructor.
 Qed.
 
-Definition finish_with `{Encode E} {X} (R: X -> forall (e:E), encode e -> Prop) : X -> World E -> Prop :=
-  fun x w => exists (e: E) (v: encode e), w = Obs e v /\ R x e v.
-Global Hint Unfold done_eq finish_with: ticl.
+Global Hint Unfold done_eq: ticl.
 
-Variant not_done `{Encode E}: World E -> Prop :=
-  | NotDonePure: not_done Pure
-  | NotDoneObs: forall (e: E) (v: encode e),
-      not_done (Obs e v).
-Global Hint Constructors not_done: ticl.
+Variant is_live {E}: World E -> Prop :=
+  | IsLive (o: Obs E): is_live (Live o).
+Global Hint Constructors is_live: ticl.
 
-Variant is_done `{Encode E} X: World E -> Prop :=
-  | DoneDone: forall (x: X), is_done X (Done x)
-  | DoneFinish: forall (e: E) (v: encode e) (x: X),
-      is_done X (Finish e v x).
+Variant is_done {E} X: World E -> Prop :=
+  | IsDone (o: Obs E) (x: X): is_done X (Done o x).
 Global Hint Constructors is_done: ticl.
 
-Definition not_done_dec `{Encode E}: forall (w: World E),
-    {not_done w} + {exists X, is_done X w}.
-Proof.
-  dependent destruction w; intros.
-  - left; econstructor.
-  - left; econstructor.
-  - right; eexists; econstructor. 
-  - right; eexists; econstructor.
-Qed.
+(** Active worlds can ask a new question: nothing is pending. *)
+Variant is_active {E}: World E -> Prop :=
+  | ActivePure: is_active (Live Pure)
+  | ActiveAct {Y} (e: E Y) (v: Y): is_active (Live (Act e v)).
+Global Hint Constructors is_active: ticl.
 
-Definition not_pure_dec `{Encode E}: forall (w: World E),
-    {not_pure w} + {is_pure w}.
+Lemma is_active_is_live {E}: forall (w: World E),
+    is_active w -> is_live w.
+Proof. intros w H; destruct H; constructor. Qed.
+Global Hint Resolve is_active_is_live: ticl.
+
+Definition is_live_dec {E}: forall (w: World E),
+    {is_live w} + {exists X, is_done X w}.
 Proof.
-  dependent destruction w; intros.
-  - right; econstructor. 
-  - left; econstructor.
-  - right; econstructor. 
-  - left; econstructor.
+  destruct w.
+  - left; constructor.
+  - right; eexists; constructor.
 Qed.
