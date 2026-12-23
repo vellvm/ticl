@@ -1,5 +1,7 @@
 \#*
 .\#*
+.trail
+.claude
 _build
 .DS_Store
 .nia.cache
