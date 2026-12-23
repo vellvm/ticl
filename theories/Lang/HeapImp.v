@@ -586,14 +586,17 @@ Module HeapImp.
       eapply (au_state_bind_r_eq _ _ (b:=suffix)); eauto.
     Qed.
     
-    Lemma ag_cprog_seq: forall a b mem mem' w w' φ,
+    (** The first premise is the one of [ag_state_bind_r_eq]: take [φ := ψ] for a state
+        formula ([impll_au_self]) and [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]). *)
+    Lemma ag_cprog_seq: forall a b mem mem' w w' (φ ψ : ticllW Mem),
+        (forall (u: ctreeW Mem B (Mem * unit)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
         <( {instr_prog a mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
-        <( {instr_prog b mem'}, w' |=L AG φ )> ->
-        <( {instr_prog <{ a ;;; b }> mem}, w |=L AG φ )>.
+        <( {instr_prog b mem'}, w' |=L AG ψ )> ->
+        <( {instr_prog <{ a ;;; b }> mem}, w |=L AG ψ )>.
     Proof.
       unfold instr_prog. 
       intros; cbn.
-      eapply ag_state_bind_r_eq; [apply impll_au_self | |]; eauto.
+      eapply ag_state_bind_r_eq with (φ:=φ); eauto.
     Qed.
 
     (** * Conditional: structural temporal lemmas *)
@@ -749,35 +752,35 @@ Module HeapImp.
     Qed.
 
     (** Invariance lemma for an infinite while loop, lifts the [ag_state_iter] lemma from [State.v] 
-        to the level of HeapImp programs. *)
-    Lemma ag_cprog_while: forall c (t: CProg) (R : Mem -> Prop) mem (φ : ticllW Mem),
-        R mem ->      
+        to the level of HeapImp programs. The second premise is the one of [ag_state_iter]. *)
+    Lemma ag_cprog_while: forall c (t: CProg) (R : Mem -> Prop) mem (φ ψ : ticllW Mem),
+        R mem ->
+        (forall (u: ctreeW Mem B (Mem * unit)) w, <( u, w |=L φ AU ψ )> -> <( u, w |=L ψ )>) ->
         (forall mem,
             R mem ->
-            <( {instr_prog <{while c do t done }> mem}, {Observed mem} |=L φ )> /\          
+            <( {instr_prog <{while c do t done }> mem}, {Observed mem} |=L ψ )> /\
             <( {instr_comp c mem}, {Observed mem} |=R ret={(mem, true)} {Observed mem} )>  /\            
             <( {instr_prog t mem}, {Observed mem} |=R AX (φ AU ret {fun '(mem', _) w' => w' = Observed mem' /\ R mem'}) )>) ->
-      <( {instr_prog <{ while c do t done }> mem}, {Observed mem} |=L AG φ )>.
+      <( {instr_prog <{ while c do t done }> mem}, {Observed mem} |=L AG ψ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
       eapply ag_state_iter with (φ:=φ) (R:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
                                       w = Observed mem /\
-                                      entails (Mem * unit) false φ (instr_prog <{while c do t done }> mem) w /\
+                                      entails (Mem * unit) false ψ (instr_prog <{while c do t done }> mem) w /\
                                       entails (Mem * bool) true (CRet (fun y z => (mem, true) = y /\ w = z)) (instr_comp c mem) w /\
                                       entails (Mem * unit) true
                                         (Cx Q_A (CNow (fun _ => True))
                                           (Cu Q_A φ (CRet (fun '(mem', _) w' =>
                                             w' = Observed mem' /\ R mem'))))
                                         (instr_prog t mem) w); eauto with ticl.
-      - apply impll_au_self.
       - intros [] mem' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply (ticl_bind_ret_eq (b:=true)); eauto with ticl.
         cbn; rewrite interp_state_bind.
         eapply (ax_au_bind_r (b:=true)); [exact HR |].
         intros [mem_ []] w'' (Hd'' & HR').
-        destruct (H0 _ HR') as (? & ? & ?).
+        destruct (H1 _ HR') as (? & ? & ?).
         apply (au_state_ret _ _ (b:=true)), ret_ret; eauto with ticl.
         exists tt; subst; cbn; intuition (eauto with ticl).
     Qed.

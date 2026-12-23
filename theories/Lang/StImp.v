@@ -393,14 +393,17 @@ Module StImp.
       eapply (au_state_bind_r_eq _ _ (b:=suffix)); eauto.
     Qed.
     
-    Lemma ag_cprog_seq: forall a b ctx ctx' w w' (φ : ticllW Ctx),
+    (** The first premise is the one of [ag_state_bind_r_eq]: take [φ := ψ] for a state
+        formula ([impll_au_self]) and [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]). *)
+    Lemma ag_cprog_seq: forall a b ctx ctx' w w' (φ ψ : ticllW Ctx),
+        (forall (u: ctreeW Ctx B (Ctx * unit)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
         <( {instr_prog a ctx}, w |=R φ AU ret= {(ctx', tt)} w' )> ->
-        <( {instr_prog b ctx'}, w' |=L AG φ )> ->
-        <( {instr_prog [[ a ;;; b ]] ctx}, w |=L AG φ )>.
+        <( {instr_prog b ctx'}, w' |=L AG ψ )> ->
+        <( {instr_prog [[ a ;;; b ]] ctx}, w |=L AG ψ )>.
     Proof.
       unfold instr_prog. 
       intros; cbn.
-      eapply ag_state_bind_r_eq; [apply impll_au_self | |]; eauto.
+      eapply ag_state_bind_r_eq with (φ:=φ); eauto.
     Qed.
 
     (** * Conditional: structural temporal lemmas *)
@@ -553,25 +556,25 @@ Module StImp.
     Qed.
 
     (** Invariance lemma for an infinite while loop, lifts the [ag_state_iter] lemma from [State.v] 
-        to the level of StImp programs. *)
-    Lemma ag_cprog_while: forall c (t: CProg) R ctx (φ : ticllW Ctx),
-        R ctx ->      
+        to the level of StImp programs. The second premise is the one of [ag_state_iter]. *)
+    Lemma ag_cprog_while: forall c (t: CProg) R ctx (φ ψ : ticllW Ctx),
+        R ctx ->
+        (forall (u: ctreeW Ctx B (Ctx * unit)) w, <( u, w |=L φ AU ψ )> -> <( u, w |=L ψ )>) ->
         (forall ctx,
             R ctx ->
-            <( {instr_prog [[while c do t done ]] ctx}, {Observed ctx} |=L φ )> /\
+            <( {instr_prog [[while c do t done ]] ctx}, {Observed ctx} |=L ψ )> /\
             <( {instr_comp c ctx}, {Observed ctx} |=R ret={(ctx, true)} {Observed ctx} )>  /\            
             <( {instr_prog t ctx}, {Observed ctx} |=R AX (φ AU ret {fun '(ctx', _) w' => w' = Observed ctx' /\ R ctx'}) )>) ->
-      <( {instr_prog [[ while c do t done ]] ctx}, {Observed ctx} |=L AG φ )>.
+      <( {instr_prog [[ while c do t done ]] ctx}, {Observed ctx} |=L AG ψ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
       eapply ag_state_iter with (φ:=φ) (R:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
                                       w = Observed ctx /\
-                                      entails (Ctx * unit) false φ (instr_prog [[while c do t done ]] ctx) w /\
+                                      entails (Ctx * unit) false ψ (instr_prog [[while c do t done ]] ctx) w /\
                                       entails (Ctx * bool) true (CRet (fun r' w' => (ctx,true) = r' /\ w = w')) (instr_comp c ctx) w /\
                                       entails (Ctx * unit) true (Cx Q_A (CNow (fun _ => True)) (Cu Q_A φ (CRet (fun '(ctx', _) w' =>
                                         w' = Observed ctx' /\ R ctx')))) (instr_prog t ctx) w); eauto with ticl.
-      - apply impll_au_self.
       - intros [] ctx' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply ticl_bind_ret_eq; eauto with ticl.
@@ -579,7 +582,7 @@ Module StImp.
         eapply (ax_au_bind_r (b:=true)); [exact HR |].
         intros [ctx_ u] w'' (-> & HR'); destruct u; cbn.
         apply (au_state_ret _ _ (b:=true)); apply ret_ret; [constructor |].
-        exists tt; repeat split; apply H0; auto.
+        exists tt; repeat split; apply H1; auto.
     Qed.
   End Lemmas.
 End StImp.
