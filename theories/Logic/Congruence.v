@@ -488,6 +488,14 @@ Section TicllEquations.
     now destruct H.
   Qed.
 
+  (** [p AU p] collapses to [p]. *)
+  Lemma impll_au_self: forall (p: ticll E),
+      <( p AU p )> ⋖ p.
+  Proof.
+    unfold impl_ticl; intros p t w H.
+    apply ticl_au in H; destruct H as [? ? H | ? ? (H & _)]; exact H.
+  Qed.
+
   (** [p AU q] is idempotent. *)
 
   (** [p EU q] is idempotent. *)

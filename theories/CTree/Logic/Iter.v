@@ -432,29 +432,33 @@ Section IterLemmas.
   
   (** ** Iteration lemmas for the coinductive [AG] operator *)
 
-  (** A loop [iter k i] satisfies [AG φ] if [k i] always terminates with loop invariant [R],
-      while the return value of the iteration is always the left-injection [lr = inl i'].
+  (** A loop [iter k i] satisfies [AG ψ] if [ψ] holds at the start of every round and
+      [k i] satisfies [φ] until it returns to the loop invariant [R], with [lr = inl i'].
+      The states inside a round are states of the loop, so they satisfy [φ AU ψ]; the
+      second premise turns that into [ψ]. Take [φ := ψ] for a state formula
+      ([impll_au_self]) and [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]).
       This lemma internalizes powerful coinductive proof techniques to simple lemma application. *)
-  Lemma ag_iter{X I} (R: rel I (World E)) (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E):
+  Lemma ag_iter{X I} (R: rel I (World E)) (i: I) w (k: I -> ctree E B (I + X)) (φ ψ: ticll E):
     R i w ->
+    (forall (t: ctree E B X) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
     (forall (i: I) w,
         R i w ->
-        <( {iter k i}, w |=L φ)> /\
+        <( {iter k i}, w |=L ψ)> /\
           <( {k i}, w |=R AX (φ AU ret
                       {fun (lr: I + X) (w': World E) =>
                          exists (i': I), lr = inl i' /\ R i' w'}) )>) ->
-    <( {iter k i}, w |=L AG φ )>.
+    <( {iter k i}, w |=L AG ψ )>.
   Proof.
-    intros HR H.
+    intros HR Habs H.
     (* coinductive case *)
     generalize dependent i.
     generalize dependent w.
     unfold iter, MonadIter_ctree.
     coinduction RR CIH; intros.
-    specialize (H _ _ HR) as (Hφ & H').
+    pose proof (H _ _ HR) as (Hψ & H').
     cdestruct H'.
     split2.
-    - apply Hφ. 
+    - apply Hψ.
     - destruct Hs as (k' & wk & TR).
       rewrite unfold_iter.
       apply can_step_bind_l with k' wk; auto with ticl.
@@ -464,15 +468,31 @@ Section IterLemmas.
       rewrite unfold_iter in TR.
       apply ktrans_bind_inv in TR as
           [(t0' & TR0 & Hd_ & Heq) | (x' & w0 & TRt0 & Hd & TRk)].
-      + (* [k x] steps *)
+      + (* [k i] steps: induction on the rest of the round *)
         rewrite Heq; clear Heq t'.
-        apply (ag_bind_chain φ
-                 (fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0)).
-        * now apply H'. 
-        * intros [l | r] w_ (? & Hinv & HR'); inv Hinv.
-          rewrite sbisim_guard. 
+        specialize (H' _ _ TR0); apply ticl_au in H'; clear TR0 Hd_.
+        induction H' as [u z Hr | u z Hstep IH].
+        * (* the round returned: same successors as the next round *)
+          apply ret_same_step in Hr as ([l | r] & (i' & Hinv & HR') & Hss); inv Hinv.
+          eapply (agc_chain_same_step _ (entails_same_step false ψ) RR);
+            [apply same_step_sym, Hss |].
+          rewrite sbisim_guard.
           apply CIH; auto with ticl.
-      + (* [k x] returns *)        
+        * (* a state inside the round *)
+          pose proof Hstep as (Hpu & Hsu & Hnext); destruct IH as (_ & _ & IH).
+          apply (b_chain RR); split3.
+          -- apply Habs; apply (u_bind_r (b:=false) Q_A) with
+               (R:=fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0);
+               [apply ticl_au; now apply StepA |].
+             intros [l | r] z' (i' & Hinv & HR'); inv Hinv.
+             rewrite sbisim_guard; apply ticl_au, MatchA; now apply H.
+          -- destruct Hsu as (u' & z' & TR); apply can_step_bind_l with u' z'; [exact TR |].
+             eapply ticl_is_live, ticl_au, Hnext, TR.
+          -- intros v y TR; apply ktrans_bind_inv in TR as
+                 [(u' & TR & Hd' & Heq) | (x & wr & TR & Hd' & TRk)].
+             ++ rewrite Heq; apply IH, TR.
+             ++ specialize (Hnext _ _ TR); apply ticl_au, ticl_is_live in Hnext; inv Hd'; inv Hnext.
+      + (* [k i] returns *)
         specialize (H' _ _ TRt0) as HAN.
         apply (au_stuck (b:=true)) in HAN; cdestruct HAN; exfalso; eapply can_step_stuck; eauto.
   Qed.
@@ -481,7 +501,7 @@ Section IterLemmas.
       while the return value of the iteration is always the left-injection [lr = inl i'].
       This lemma internalizes powerful coinductive proof techniques to simple lemma application. *)
   Lemma eg_iter{X I} R (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E):
-    R i w ->    
+    R i w ->
     (forall (i: I) w,
         R i w ->
         <( {iter k i}, w |=L φ)> /\
@@ -499,7 +519,7 @@ Section IterLemmas.
     specialize (H0 _ _ H) as (Hφ & H0').
     cdestruct H0'.
     split.
-    - apply Hφ. 
+    - apply Hφ.
     - exists (lr <- t;; match lr with
                  | inl l => Guard (CTree.iter k l)
                  | inr r => Ret r
@@ -507,12 +527,23 @@ Section IterLemmas.
       + rewrite unfold_iter.
         apply ktrans_bind_l; auto with ticl.
         now apply ticl_is_live in H0'.
-      + apply (eg_bind_chain φ
-                 (fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0)).
-        * now apply H0'. 
-        * intros [l | r] w_ (? & Hinv & HR); inv Hinv.          
+      + (* induction on the rest of the witness path of the round *)
+        apply ticl_eu in H0'; clear TR.
+        induction H0' as [u z Hr | u z (Hpu & u' & z' & TR & Heu & IH)].
+        * (* the round returned: same successors as the next round *)
+          apply ret_same_step in Hr as ([l | r] & (i' & Hinv & HR') & Hss); inv Hinv.
+          eapply (egc_chain_same_step _ (entails_same_step false φ) RR);
+            [apply same_step_sym, Hss |].
           rewrite sbisim_guard.
           apply CIH; auto with ticl.
+        * (* a state inside the round *)
+          apply (b_chain RR); split; [now apply ticll_bind_l |].
+          exists (lr <- u';; match lr with
+                       | inl l => Guard (CTree.iter k l)
+                       | inr r => Ret r
+                       end), z'; split; [| exact IH].
+          apply ktrans_bind_l; [exact TR |].
+          eapply ticl_is_live, ticl_eu, Heu.
   Qed.
 
 End IterLemmas.

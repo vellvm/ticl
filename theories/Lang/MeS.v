@@ -287,13 +287,13 @@ Module ME.
   Proof.
     unfold instr_sprog; cbn.
     intros.
-    eapply ag_state_iter with
+    eapply ag_state_iter with (φ:=φ)
       (R:=fun (i : X) (m : St) (w : WorldW SecObs) =>
             exists s, w = Observed s /\
               entails (St * unit) false φ (interp_state h_secE (denote_sprog (SLoop i b)) m) (Observed s) /\ 
               entails (St * X) true
                 <( AX (φ AU ret {fun '(m', i') w' => exists s', w' = Observed s' /\ R i' m' s'}) )>
-                (interp_state h_secE (denote_sprog (b i)) m) (Observed s)); eauto with ticl.
+                (interp_state h_secE (denote_sprog (b i)) m) (Observed s)); eauto with ticl; [apply impll_au_self |].
     intros i' m' w' _ (s' & -> & Hb & HR); split; [exact Hb |].
     ticl_normalize.
     rewrite interp_state_bind.

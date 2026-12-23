@@ -260,31 +260,34 @@ Section StateLemmas.
     eapply (u_bind_r_eq (b:=b) Q_E); eauto with ticl.
   Qed.
 
-  (** Bind lemma for [interp_state] and [AG], unfolds the [AG] to an [AU] on [t] and an [AG] on the continuation [k r]. 
+  (** Bind lemma for [interp_state] and [AG], unfolds the [AG] to an [AU] on [t] and an [AG] on the continuation [k r].
       Intuitively, this lemma extracts a finite prefix [t] from [x <- t; k x] and then applies the [AG] on the continuation [k x].
-  *)
-  Theorem ag_state_bind_r{X Y}: forall (t: ctree E B X) w (k: X -> ctree E B Y) φ R,
+      The first premise is the one of [ag_bind_r]. *)
+  Theorem ag_state_bind_r{X Y}: forall (t: ctree E B X) w (k: X -> ctree E B Y) (φ ψ: ticllW W) R,
+      (forall (u: ctreeW W B (Σ * Y)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
       <( {interp_state h t σ}, w |=R φ AU ret {fun '(σ, r) => R r σ} )> ->
-      (forall (x: X) σ w, R x σ w -> <( {interp_state h (k x) σ}, w |=L AG φ )>) ->
-      <( {interp_state h (x <- t ;; k x) σ} , w |=L AG φ )>.
+      (forall (x: X) σ w, R x σ w -> <( {interp_state h (k x) σ}, w |=L AG ψ )>) ->
+      <( {interp_state h (x <- t ;; k x) σ} , w |=L AG ψ )>.
   Proof.
     intros.
     rewrite interp_state_bind.
-    apply ag_bind_r with (R:=fun '(σ, r) => R r σ); auto with ticl.
+    apply ag_bind_r with (φ:=φ) (R:=fun '(σ, r) => R r σ); auto with ticl.
     intros [σ' y] * HR; auto with ticl.
   Qed.
-  
+
   (** Convenience bind lemma for [interp_state] and prefix [AG], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem ag_state_bind_r_eq{X Y}: forall (t: ctree E B X) w w' (k: X -> ctree E B Y) φ x' σ',
+  Theorem ag_state_bind_r_eq{X Y}: forall (t: ctree E B X) w w' (k: X -> ctree E B Y) (φ ψ: ticllW W) x' σ',
+      (forall (u: ctreeW W B (Σ * Y)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
       <( {interp_state h t σ}, w |=R φ AU ret= {(σ', x')} w' )> ->
-      <( {interp_state h (k x') σ'}, w' |=L AG φ )> ->
-      <( {interp_state h (x <- t ;; k x) σ} , w |=L AG φ )>.
+      <( {interp_state h (k x') σ'}, w' |=L AG ψ )> ->
+      <( {interp_state h (x <- t ;; k x) σ} , w |=L AG ψ )>.
   Proof.
     intros.
     rewrite interp_state_bind.
-    apply ag_bind_r with (R:=fun p w_ => (σ', x') = p /\ w' = w_).
+    apply ag_bind_r with (φ:=φ) (R:=fun p w_ => (σ', x') = p /\ w' = w_).
     - exact H.
-    - intros [σ'' y] * [Heq HR]; inv Heq; eauto with ticl.    
+    - exact H0.
+    - intros [σ'' y] * [Heq HR]; inv Heq; eauto with ticl.
   Qed.
   
   (** Bind lemma for [interp_state] and [EG], unfolds the [EG] to an [EU] on [t] and an [EG] on the continuation [k r]. 
@@ -692,28 +695,29 @@ Section StateLemmas.
   Qed.
 
   (** Lift the iter lemma [ag_iter] to state events. *)
-  Lemma ag_state_iter{X I} R i w (k: I -> ctree E B (I + X)) (φ : ticllW W):
+  Lemma ag_state_iter{X I} R i w (k: I -> ctree E B (I + X)) (φ ψ : ticllW W):
     is_live w ->
     R i σ w ->
+    (forall (t: ctreeW W B (Σ * X)) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
     (forall (i: I) σ w,
         is_live w ->
         R i σ w ->
-        <( {interp_state h (iter k i) σ}, w |=L φ )> /\
+        <( {interp_state h (iter k i) σ}, w |=L ψ )> /\
         <( {interp_state h (k i) σ}, w |=R AX (φ AU ret
                     {fun '(σ', lr) w' =>
                        exists (i': I), lr = inl i' /\ is_live w' /\ R i' σ' w'}) )>) ->
-    <( {interp_state h (CTree.iter k i) σ}, w |=L AG φ )>.
+    <( {interp_state h (CTree.iter k i) σ}, w |=L AG ψ )>.
   Proof.
-    intros.
+    intros Hd0 HR0 Habs Hbody.
     (* coinductive case *)
     generalize dependent i.
     generalize dependent w.
     generalize dependent σ.
     coinduction_g RC CIH; intros.
-    specialize (H1 _ _ _ H H0) as (Hφ & H1').
+    pose proof (Hbody _ _ _ Hd0 HR0) as (Hψ & H1').
     cdestruct H1'.
     split2.
-    - now apply Hφ. 
+    - now apply Hψ.
     - rewrite interp_state_unfold_iter.
       destruct Hs as (k' & wk & TRk).
       apply can_step_bind_l with k' wk; auto with ticl.
@@ -723,71 +727,31 @@ Section StateLemmas.
       rewrite interp_state_unfold_iter in TR.
       apply ktrans_bind_inv in TR as
           [(t0' & TR0 & Hd_ & Heq) | (x' & w0 & TRt0 & Hd & TRk)].
-      + (* [k x] steps *)
+      + (* [k i] steps: induction on the rest of the round *)
         rewrite Heq; clear Heq t'.
-        apply (ag_bind_chain φ
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
-        * now apply H1'. 
-        * intros [σ' [l | r]] w_ (? & Hinv & Hd & HR); inv Hinv.
+        specialize (H1' _ _ TR0); apply ticl_au in H1'; clear TR0 Hd_.
+        induction H1' as [u z Hr | u z Hstep IH].
+        * (* the round returned: same successors as the next round *)
+          apply ret_same_step in Hr as ([σ' [l | r]] & (i' & Hinv & Hd' & HR') & Hss); inv Hinv.
+          eapply (agc_chain_same_step _ (entails_same_step false ψ) RC);
+            [apply same_step_sym, Hss |].
           rewrite sbisim_guard.
           apply CIH; auto with ticl.
-      + (* [k x] returns *)        
-        specialize (H1' _ _ TRt0) as HAN.
-        apply (au_stuck (b:=true)) in HAN; cdestruct HAN; exfalso; eapply can_step_stuck; eauto.
-  Qed.
-
-  (** [AG AF ψ] over an iteration: [AF ψ] holds at the start of every round and
-      every round returns to the loop. States inside a round inherit [AF ψ]
-      from the next round, so [ψ] is never required of the body alone. *)
-  Lemma ag_af_state_iter{X I} R i w (k: I -> ctree E B (I + X)) (ψ : ticllW W):
-    is_live w ->
-    R i σ w ->
-    (forall (i: I) σ w,
-        is_live w ->
-        R i σ w ->
-        <( {interp_state h (iter k i) σ}, w |=L AF ψ )> /\
-        <( {interp_state h (k i) σ}, w |=R AX (AF ret
-                    {fun '(σ', lr) w' =>
-                       exists (i': I), lr = inl i' /\ is_live w' /\ R i' σ' w'}) )>) ->
-    <( {interp_state h (CTree.iter k i) σ}, w |=L AG AF ψ )>.
-  Proof.
-    intros Hd0 HR0 Hbody.
-    generalize dependent i.
-    generalize dependent w.
-    generalize dependent σ.
-    coinduction_g RC CIH; intros.
-    pose proof (Hbody _ _ _ Hd0 HR0) as (Hφ & H1').
-    cdestruct H1'.
-    split2.
-    - now apply Hφ.
-    - rewrite interp_state_unfold_iter.
-      destruct Hs as (k' & wk & TRk).
-      apply can_step_bind_l with k' wk; auto with ticl.
-      specialize (H1' _ _ TRk).
-      now apply ticl_is_live in H1'.
-    - intros t' w' TR.
-      rewrite interp_state_unfold_iter in TR.
-      apply ktrans_bind_inv in TR as
-          [(t0' & TR0 & Hd_ & Heq) | (x' & w0 & TRt0 & Hd & TRk)].
-      + (* [k x] steps *)
-        rewrite Heq; clear Heq t'.
-        apply (ag_bind_chain_gen <( AF ψ )>
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
-        * (* every state of the round reaches the next round, where [AF ψ] holds *)
-          specialize (H1' _ _ TR0); apply ticl_au in H1'; clear TR0 Hd_.
-          induction H1' as [u z Hr | u z (Hp0 & Hs0 & Hn) (_ & _ & IH)].
-          -- now apply MatchA.
-          -- apply StepA; split3; [| exact Hs0 | exact IH].
-             apply (u_bind_r (b:=false) Q_A) with
-               (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w').
-             ++ apply ticl_au, StepA; split3; [exact Hp0 | exact Hs0 | exact Hn].
-             ++ intros [σ' [l | r]] w_ (? & Hinv & Hd' & HR); inv Hinv.
-                rewrite sbisim_guard.
-                apply (Hbody _ _ _ Hd' HR).
-        * intros [σ' [l | r]] w_ (? & Hinv & Hd & HR); inv Hinv.
-          rewrite sbisim_guard.
-          apply CIH; auto with ticl.
-      + (* [k x] returns *)
+        * (* a state inside the round *)
+          pose proof Hstep as (Hpu & Hsu & Hnext); destruct IH as (_ & _ & IH).
+          apply (b_chain RC); split3.
+          -- apply Habs; apply (u_bind_r (b:=false) Q_A) with
+               (R:=fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w');
+               [apply ticl_au; now apply StepA |].
+             intros [σ' [l | r]] z' (i' & Hinv & Hd' & HR'); inv Hinv.
+             rewrite sbisim_guard; apply ticl_au, MatchA; now apply Hbody.
+          -- destruct Hsu as (u' & z' & TR); apply can_step_bind_l with u' z'; [exact TR |].
+             eapply ticl_is_live, ticl_au, Hnext, TR.
+          -- intros v y TR; apply ktrans_bind_inv in TR as
+                 [(u' & TR & Hd' & Heq) | (x & wr & TR & Hd' & TRk)].
+             ++ rewrite Heq; apply IH, TR.
+             ++ specialize (Hnext _ _ TR); apply ticl_au, ticl_is_live in Hnext; inv Hd'; inv Hnext.
+      + (* [k i] returns *)
         specialize (H1' _ _ TRt0) as HAN.
         apply (au_stuck (b:=true)) in HAN; cdestruct HAN; exfalso; eapply can_step_stuck; eauto.
   Qed.
@@ -815,7 +779,7 @@ Section StateLemmas.
     specialize (H1 _ _ _ H0 H) as (Hφ & H1').
     cdestruct H1'.
     split.
-    - now apply Hφ. 
+    - now apply Hφ.
     - setoid_rewrite interp_state_unfold_iter.
       exists (pat <- t;; match pat with
                  | (s, inl l) => Guard (interp_state h (CTree.iter k l) s)
@@ -823,12 +787,23 @@ Section StateLemmas.
                   end), w0; split.
       + apply ktrans_bind_l; auto with ticl.
         now apply ticl_is_live in H1'.
-      + apply (eg_bind_chain φ
-                 (fun '(σ', lr) w' => exists i' : I, lr = inl i' /\ is_live w' /\ R i' σ' w')).
-        * now apply H1'. 
-        * intros [σ' [l | r]] w_ (? & Hinv & Hd & HR); inv Hinv.
+      + (* induction on the rest of the witness path of the round *)
+        apply ticl_eu in H1'; clear TR.
+        induction H1' as [u z Hr | u z (Hpu & u' & z' & TR & Heu & IH)].
+        * (* the round returned: same successors as the next round *)
+          apply ret_same_step in Hr as ([σ' [l | r]] & (i' & Hinv & Hd' & HR') & Hss); inv Hinv.
+          eapply (egc_chain_same_step _ (entails_same_step false φ) RC);
+            [apply same_step_sym, Hss |].
           rewrite sbisim_guard.
           apply CIH; auto with ticl.
+        * (* a state inside the round *)
+          apply (b_chain RC); split; [now apply ticll_bind_l |].
+          exists (pat <- u';; match pat with
+                        | (s, inl l) => Guard (interp_state h (CTree.iter k l) s)
+                        | (s, inr r) => Ret (s, r)
+                        end), z'; split; [| exact IH].
+          apply ktrans_bind_l; [exact TR |].
+          eapply ticl_is_live, ticl_eu, Heu.
   Qed.
 
   (** Lift the well-founded return lemma [ret_iter_wf] to state events: an

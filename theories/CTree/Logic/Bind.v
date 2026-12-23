@@ -416,151 +416,59 @@ Section BindLemmas.
   Qed.
 
 
-  (** ** Up-to bind principles for [AG] and [EG] (tower form) *)
-  (** Every element [`R] of the final chain of [agcF (entails Y false φ)] is closed under
-      sequencing a prefix [t] that satisfies [φ] until it returns a single value
-      with post-condition [Post], provided the continuation lands in [`R]. The
-      [gfp] itself is the last chain element ([chain_gfp]). *)
-  Lemma ag_bind_chain {X Y} (φ: ticll E) (Post: rel X (World E))
-    {R: Chain (agcF (entails Y false φ))} :
-    forall (t: ctree E B X) (k: X -> ctree E B Y) w,
-      <( t, w |=R φ AU ret Post )> ->
-      (forall x w, Post x w -> `R (k x) w) ->
-      `R (x <- t ;; k x) w.
-  Proof.
-    apply tower.
-    - (* inf-closed *)
-      intros ? INC t k w Hau Hk ? ?.
-      apply INC; auto.
-      intros x w' HP.
-      apply leq_infx in H.
-      apply H; now apply Hk.
-    - (* step *)
-      intros R' IH t k w Hau Hk.
-      cinduction Hau.
-      + (* MatchA: ret Post *)
-        apply ret_same_step in Hp as (x & HPost & Hss).
-        specialize (Hk _ _ HPost).
-        eapply same_step_anc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
-      + (* StepA *)
-        split2.
-        * now apply ticll_bind_l.
-        * destruct Hs as (t' & w' & TR).
-          apply can_step_bind_l with t' w'; auto with ticl.
-          specialize (Hau0 _ _ TR) as Hinv.
-          apply (proj2 (ticl_au X true _ _ φ (CRet Post))) in Hinv.
-          now apply ticl_is_live in Hinv.
-        * intros k_ w_ TRk.
-          apply ktrans_bind_inv in TRk as
-              [(t0' & TR0 & Hd_ & Heq) | (x & w0 & TRt0 & Hd & TRk)].
-          -- rewrite Heq.
-             apply IH; [apply ticl_au; now apply Hau0 |].
-             intros; apply (b_chain R'); now apply Hk.
-          -- (* [t0] returned: contradiction with [ret] in a done world *)
-             specialize (Hau0 _ _ TRt0) as Hinv.
-             apply (proj2 (ticl_au X true _ _ φ (CRet Post))) in Hinv.
-             apply ticl_is_live in Hinv; inv Hd; inv Hinv.
-  Qed.
-
-  (** Variant of [ag_bind_chain] where [φ] is only required of the sequenced
-      states [x <- u ;; k x], not of the prefix states [u]. Needed when [φ]
-      speaks about what the continuation does, e.g. [φ = AF ψ]. *)
-  Lemma ag_bind_chain_gen {X Y} (φ: ticll E) (Post: rel X (World E)) (k: X -> ctree E B Y)
-    {R: Chain (agcF (entails Y false φ))} :
-    forall (t: ctree E B X) w,
-      auc (fun u z => <( {x <- u ;; k x}, z |=L φ )>) (entails X true (CRet Post)) t w ->
-      (forall x w, Post x w -> `R (k x) w) ->
-      `R (x <- t ;; k x) w.
-  Proof.
-    apply tower.
-    - (* inf-closed *)
-      intros ? INC t w Hau Hk ? ?.
-      apply INC; auto.
-      intros x w' HP.
-      apply leq_infx in H.
-      apply H; now apply Hk.
-    - (* step *)
-      intros R' IH t w Hau Hk.
-      assert (ND: forall u z, auc (fun u z => <( {x <- u ;; k x}, z |=L φ )>)
-                              (entails X true (CRet Post)) u z -> is_live z).
-      { intros u z Hu; destruct Hu as [? ? Hr | ? ? (Hp & _)].
-        - now apply ticl_is_live in Hr.
-        - now apply ticl_is_live in Hp. }
-      destruct Hau as [? ? Hp | ? ? (Hp & Hs & Hnext)].
-      + (* MatchA: ret Post *)
-        apply ret_same_step in Hp as (x & HPost & Hss).
-        specialize (Hk _ _ HPost).
-        eapply same_step_anc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
-      + (* StepA *)
-        split2; [exact Hp | |].
-        * destruct Hs as (t' & w' & TR).
-          apply can_step_bind_l with t' w'; auto.
-          now apply (ND _ _ (Hnext _ _ TR)).
-        * intros k_ w_ TRk.
-          apply ktrans_bind_inv in TRk as
-              [(t0' & TR0 & Hd_ & Heq) | (x & w0 & TRt0 & Hd & TRk)].
-          -- rewrite Heq.
-             apply IH; [now apply Hnext |].
-             intros; apply (b_chain R'); now apply Hk.
-          -- pose proof (ND _ _ (Hnext _ _ TRt0)) as Hnd; inv Hd; inv Hnd.
-  Qed.
-
-  (** ** Structural rule for the up-to bind principle for [AG]. *)
-  (** [t] satisfies [φ] until it terminates with post-condition [R],
-     then forall x w, R x w -> k x, w satisfies [φ] forever. *)
+  (** ** Structural rule for sequencing under [AG]. *)
+  (** [t] satisfies [φ] until it returns with post-condition [R], and [k x]
+      satisfies [AG ψ] for every [R x w]. The states of the prefix are states
+      of [x <- t ;; k x], so they satisfy [φ AU ψ]; the first premise turns that
+      into [ψ]. Take [φ := ψ] for a state formula ([impll_au_self]) and
+      [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]). *)
   Lemma ag_bind_r{X Y}: forall (t: ctree E B X)
-                          w (k: X -> ctree E B Y) (φ : ticll E) R,
+                          w (k: X -> ctree E B Y) (φ ψ : ticll E) R,
+      (forall (u: ctree E B Y) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
       <( t, w |=R φ AU ret R )> ->
-      (forall (x: X) (w: World E), R x w -> <( {k x}, w |=L AG φ )>) ->
-      <( {x <- t ;; k x} , w |=L AG φ )>.
+      (forall (x: X) (w: World E), R x w -> <( {k x}, w |=L AG ψ )>) ->
+      <( {x <- t ;; k x} , w |=L AG ψ )>.
   Proof.
-    intros.
+    intros * Habs Hau Hk.
+    assert (Hkψ: forall x z, R x z -> <( {k x}, z |=L φ AU ψ )>).
+    { intros x z HR; apply ticl_au, MatchA; now apply impll_ag_refl, Hk. }
     ticl_normalize; rewrite unfold_entails_ag.
-    apply (ag_bind_chain φ R (R:=chain_gfp _)); auto.
+    apply ticl_au in Hau; induction Hau as [t w Hr | t w Hstep IH].
+    - (* [ret R]: same successors as [k x] *)
+      apply ret_same_step in Hr as (x & HR & Hss).
+      eapply (agc_chain_same_step _ (entails_same_step false ψ) (chain_gfp _));
+        [apply same_step_sym, Hss | now apply Hk].
+    - (* a prefix state *)
+      pose proof Hstep as (Hp & Hs & Hnext); destruct IH as (_ & _ & IH).
+      apply (gfp_fp (agcF _)); split3.
+      + apply Habs; apply (u_bind_r (b:=false) Q_A) with (R:=R);
+          [apply ticl_au; now apply StepA | exact Hkψ].
+      + destruct Hs as (t' & w' & TR); apply can_step_bind_l with t' w'; [exact TR |].
+        eapply ticl_is_live, ticl_au, Hnext, TR.
+      + intros u z TR; apply ktrans_bind_inv in TR as
+            [(t' & TR & Hd & Heq) | (x & wr & TR & Hd & TRk)].
+        * rewrite Heq; apply IH, TR.
+        * specialize (Hnext _ _ TR); apply ticl_au, ticl_is_live in Hnext; inv Hd; inv Hnext.
   Qed.
 
-  Lemma eg_bind_chain {X Y} (φ: ticll E) (Post: rel X (World E))
-    {R: Chain (egcF (entails Y false φ))} :
-    forall (t: ctree E B X) (k: X -> ctree E B Y) w,
-      <( t, w |=R φ EU ret Post )> ->
-      (forall x w, Post x w -> `R (k x) w) ->
-      `R (x <- t ;; k x) w.
-  Proof.
-    apply tower.
-    - (* inf-closed *)
-      intros ? INC t k w Heu Hk ? ?.
-      apply INC; auto.
-      intros x w' HP.
-      apply leq_infx in H.
-      apply H; now apply Hk.
-    - (* step *)
-      intros R' IH t k w Heu Hk.
-      cinduction Heu.
-      + (* MatchE: ret Post *)
-        apply ret_same_step in Hp as (x & HPost & Hss).
-        specialize (Hk _ _ HPost).
-        eapply same_step_enc; [apply entails_same_step | apply same_step_sym, Hss | apply Hk].
-      + (* StepE *)
-        split.
-        * now apply ticll_bind_l.
-        * exists (x <- t0 ;; k x), w0; split.
-          -- apply ktrans_bind_l; auto with ticl.
-             destruct Heu0 as [? ? Hret | ? ? (Hφ & _)].
-             ++ cdestruct Hret; auto with ticl.
-             ++ now apply ticl_is_live in Hφ.
-          -- apply IH; [apply ticl_eu; apply Heu0 |].
-             intros; apply (b_chain R'); now apply Hk.
-  Qed.
-
-  (** ** Structural rule for the up-to bind principle for [EG]. *)
+  (** ** Structural rule for sequencing under [EG]. *)
   Lemma eg_bind_r{X Y}: forall (t: ctree E B X) w (k: X -> ctree E B Y) R (φ : ticll E),
       <( t, w |=R φ EU ret R )> ->
       (forall r w', R r w' -> <( {k r}, w' |=L EG φ )>) ->
       <( {x <- t ;; k x} , w |=L EG φ )>.
   Proof.
-    intros.
+    intros * Heu Hk.
     ticl_normalize; rewrite unfold_entails_eg.
-    apply (eg_bind_chain φ R (R:=chain_gfp _)); auto.
+    apply ticl_eu in Heu; induction Heu as [t w Hr | t w (Hp & t' & w' & TR & Heu & IH)].
+    - (* [ret R]: same successors as [k x] *)
+      apply ret_same_step in Hr as (x & HR & Hss).
+      eapply (egc_chain_same_step _ (entails_same_step false φ) (chain_gfp _));
+        [apply same_step_sym, Hss | now apply Hk].
+    - (* a prefix state on the witness path *)
+      apply (gfp_fp (egcF _)); split; [now apply ticll_bind_l |].
+      exists (x <- t' ;; k x), w'; split; [| exact IH].
+      apply ktrans_bind_l; [exact TR |].
+      eapply ticl_is_live, ticl_eu, Heu.
   Qed.
   
   (** Helper version of [eg_bind_r] for deterministic [t] ([ret= r wr]). *)

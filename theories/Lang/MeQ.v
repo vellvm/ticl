@@ -333,51 +333,27 @@ Module ME.
           apply ticll_state_bind_l; eauto with ticl.
     Qed.
 
-    (** Invariance lemma, uses [ag_state_iter] from [State.v] *)
-    Lemma ag_qprog_invariance: forall (b: CProg (option unit)) R q w (φ : ticll (writerE T)),
+    (** Invariance lemma, uses [ag_state_iter] from [State.v]. Take [φ := ψ] for a
+        state formula ([impll_au_self]) and [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]). *)
+    Lemma ag_qprog_invariance: forall (b: CProg (option unit)) R q w (φ ψ : ticll (writerE T)),
         R q w ->
         is_live w ->
+        (forall (t: ctreeW T B (Q * unit)) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
         (forall q w,
             R q w ->
             is_live w ->
-            <( {instr_prog (CUntilNone b) q}, w |=L φ )> /\
+            <( {instr_prog (CUntilNone b) q}, w |=L ψ )> /\
             <( {instr_prog b q}, w |=R AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>) ->
-        <( {instr_prog (CUntilNone b) q}, w |=L AG φ )>.
+        <( {instr_prog (CUntilNone b) q}, w |=L AG ψ )>.
     Proof.
       unfold instr_prog; cbn.
       intros.
       eapply ag_state_iter with
+        (φ:=φ)
         (R:=fun 'tt (q : Q) (w : WorldW T) =>
-              entails (Q * unit) false φ (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
+              entails (Q * unit) false ψ (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
               entails (Q * option unit) true
                 <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
-                (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
-      - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
-        ticl_normalize.
-        rewrite interp_state_bind.
-        eapply (ax_au_bind_r (b:=true)); [exact HR |].
-        intros [q_ r_] w'' (-> & Hd'' & HR').
-        apply (au_state_ret h_queueE q_ (b:=true)); apply ret_ret; eauto with ticl.
-    Qed.
-
-    (** [AG AF ψ] invariance lemma, uses [ag_af_state_iter] from [State.v] *)
-    Lemma agaf_qprog_invariance: forall (b: CProg (option unit)) R q w (ψ : ticll (writerE T)),
-        R q w ->
-        is_live w ->
-        (forall q w,
-            R q w ->
-            is_live w ->
-            <( {instr_prog (CUntilNone b) q}, w |=L AF ψ )> /\
-            <( {instr_prog b q}, w |=R AX (AF ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>) ->
-        <( {instr_prog (CUntilNone b) q}, w |=L AG AF ψ )>.
-    Proof.
-      unfold instr_prog; cbn.
-      intros.
-      eapply ag_af_state_iter with
-        (R:=fun 'tt (q : Q) (w : WorldW T) =>
-              entails (Q * unit) false <( AF ψ )> (interp_state h_queueE (cdenote_prog (CUntilNone b)) q) w /\
-              entails (Q * option unit) true
-                <( AX (AF ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
       - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
         ticl_normalize.

@@ -400,7 +400,7 @@ Module StImp.
     Proof.
       unfold instr_prog. 
       intros; cbn.
-      eapply ag_state_bind_r_eq; eauto.
+      eapply ag_state_bind_r_eq; [apply impll_au_self | |]; eauto.
     Qed.
 
     (** * Conditional: structural temporal lemmas *)
@@ -565,12 +565,13 @@ Module StImp.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
-      eapply ag_state_iter with (R:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
+      eapply ag_state_iter with (φ:=φ) (R:=fun (_ : unit) (ctx : Ctx) (w : WorldW Ctx) =>
                                       w = Observed ctx /\
                                       entails (Ctx * unit) false φ (instr_prog [[while c do t done ]] ctx) w /\
                                       entails (Ctx * bool) true (CRet (fun r' w' => (ctx,true) = r' /\ w = w')) (instr_comp c ctx) w /\
                                       entails (Ctx * unit) true (Cx Q_A (CNow (fun _ => True)) (Cu Q_A φ (CRet (fun '(ctx', _) w' =>
                                         w' = Observed ctx' /\ R ctx')))) (instr_prog t ctx) w); eauto with ticl.
+      - apply impll_au_self.
       - intros [] ctx' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply ticl_bind_ret_eq; eauto with ticl.

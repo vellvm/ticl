@@ -593,7 +593,7 @@ Module HeapImp.
     Proof.
       unfold instr_prog. 
       intros; cbn.
-      eapply ag_state_bind_r_eq; eauto.
+      eapply ag_state_bind_r_eq; [apply impll_au_self | |]; eauto.
     Qed.
 
     (** * Conditional: structural temporal lemmas *)
@@ -761,7 +761,7 @@ Module HeapImp.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; subst.
-      eapply ag_state_iter with (R:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
+      eapply ag_state_iter with (φ:=φ) (R:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
                                       w = Observed mem /\
                                       entails (Mem * unit) false φ (instr_prog <{while c do t done }> mem) w /\
                                       entails (Mem * bool) true (CRet (fun y z => (mem, true) = y /\ w = z)) (instr_comp c mem) w /\
@@ -770,6 +770,7 @@ Module HeapImp.
                                           (Cu Q_A φ (CRet (fun '(mem', _) w' =>
                                             w' = Observed mem' /\ R mem'))))
                                         (instr_prog t mem) w); eauto with ticl.
+      - apply impll_au_self.
       - intros [] mem' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply (ticl_bind_ret_eq (b:=true)); eauto with ticl.

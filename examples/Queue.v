@@ -50,7 +50,7 @@ Module Queue.
   Proof.
     intros.
     unfold rotate; cbn. 
-    apply agaf_qprog_invariance with
+    apply ag_qprog_invariance with (φ:=<( ⊤ )>)
       (R:= fun q w => is_active w /\ exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i))); eauto with ticl.
     - split; [constructor|].
       destruct q; try solve [ inv H ].
@@ -62,6 +62,7 @@ Module Queue.
       + right.
         destruct (find_index (@rel_dec T eq HDec) nl q) eqn:Hq, i; inv H1.
         apply neg_rel_dec_correct in Hnl; split; eauto with ticl.
+    - exact (proj2 (equiv_au_idem _ _)).
     - clear H q.
       intros q w (Ha & h & ts & -> & [-> | (Hnl & Hi)]) Hd.
       + (* h = nl *)

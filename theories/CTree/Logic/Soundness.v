@@ -391,8 +391,8 @@ Section SyntacticEntailment.
     - change <( {Step t}, w |=L AG φ )>; rewrite <- ag_step; eauto with ticl.
     - change <( {Vis e k}, w |=L AG φ )>; rewrite <- ag_vis_ask by assumption; eauto with ticl.
     - change <( {Vis e k}, {Pas e} |=L AG φ )>; rewrite <- (ag_vis_rcv e k wit); eauto with ticl.
-    - apply ag_bind_r with R; eauto with ticl.
-    - apply ag_iter with R; eauto with ticl.
+    - eapply ag_bind_r with (R:=R); [apply impll_au_self | |]; eauto with ticl.
+    - eapply ag_iter with (R:=R); [| apply impll_au_self |]; eauto with ticl.
     - change <( {BrS c k}, w |=L EG φ )>; rewrite <- (eg_brS c k); eauto with ticl.
     - change <( {Step t}, w |=L EG φ )>; rewrite <- eg_step; eauto with ticl.
     - change <( {Vis e k}, w |=L EG φ )>; rewrite <- eg_vis_ask by assumption; eauto with ticl.
