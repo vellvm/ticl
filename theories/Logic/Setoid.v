@@ -381,7 +381,7 @@ Section SameStep.
     - intros R HR; cbn; now apply same_step_enc.
   Qed.
 
-  Lemma entails_same_step: forall b (p: ticl_at E X b), same_step_closed (entails X b p).
+  Lemma entails_same_step: forall b (p: ticl_at E X b), same_step_closed ⟦p⟧.
   Proof.
     apply (@ticl_at_ind E X (fun b p => same_step_closed (entails X b p))).
     - intros p t u w _ H; rewrite ticl_now in *; exact H.

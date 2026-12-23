@@ -19,7 +19,6 @@ Generalizable All Variables.
     the [cdestruct] tactic is used to destruct conjunctions and disjunctions under a ticl entailment in a hypothesis.
     *)
 #[global] Ltac csplit :=
-  ticl_normalize;
   lazymatch goal with
   | |- @entails ?M ?E ?B ?KMS ?X ?b (CAnd ?p ?q) ?t ?w =>
       rewrite ticl_and; split
@@ -37,11 +36,11 @@ Generalizable All Variables.
   | |- @entails ?M ?E ?B ?KMS ?X false (Cg ?c ?p) ?t ?w =>
       is_var c; destruct c; csplit
   | |- @entails ?M ?E ?B ?KMS ?X false <( pure )> ?t ?w =>
-      change <( t, w |=L pure )>; rewrite ticl_pure
+      rewrite ticl_pure
   | |- @entails ?M ?E ?B ?KMS ?X false <( act ?φ )> ?t ?w =>
-      change <( t, w |=L act φ )>; rewrite ticl_act; econstructor
+      rewrite ticl_act; econstructor
   | |- @entails ?M ?E ?B ?KMS ?X false <( pas ?φ )> ?t ?w =>
-      change <( t, w |=L pas φ )>; rewrite ticl_pas; econstructor
+      rewrite ticl_pas; econstructor
   | |- @entails ?M ?E ?B ?KMS ?X false (CNow ?φ) ?t ?w =>
       rewrite ticl_now
   | |- @entails ?M ?E ?B ?KMS ?X true (CRet ?φ) ?t ?w =>
@@ -49,7 +48,6 @@ Generalizable All Variables.
   end.
 
 #[global] Ltac cleft :=
-  ticl_normalize;
   match goal with
   | |- @entails ?M ?E ?B ?KMS ?X ?b (COr ?p ?q) ?t ?w =>
       rewrite ticl_or; left
@@ -63,7 +61,6 @@ Generalizable All Variables.
   end.
 
 #[global] Ltac cright :=
-  ticl_normalize;
   match goal with
   | |- @entails ?M ?E ?B ?KMS ?X ?b (COr ?p ?q) ?t ?w =>
       rewrite ticl_or; right
@@ -77,14 +74,13 @@ Generalizable All Variables.
   end.
 
 #[global] Ltac cdestruct H :=
-  ticl_normalize in H;
   match type of H with
   | @entails ?M ?E ?B ?KMS ?X false <( pure )> ?t ?w =>
-      change <( t, w |=L pure )> in H; rewrite ticl_pure in H; destruct H; subst
+      rewrite ticl_pure in H; destruct H; subst
   | @entails ?M ?E ?B ?KMS ?X false <( act ?φ )> ?t ?w =>
-      change <( t, w |=L act φ )> in H; rewrite ticl_act in H; ddestruction H
+      rewrite ticl_act in H; ddestruction H
   | @entails ?M ?E ?B ?KMS ?X false <( pas ?φ )> ?t ?w =>
-      change <( t, w |=L pas φ )> in H; rewrite ticl_pas in H; ddestruction H
+      rewrite ticl_pas in H; ddestruction H
   | @entails ?M ?E ?B ?KMS ?X false (CNow ?φ) ?t ?w =>
       rewrite ticl_now in H; destruct H
   | @entails ?M ?E ?B ?KMS ?X true (CRet ?φ) ?t ?w =>

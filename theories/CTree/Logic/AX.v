@@ -28,7 +28,7 @@ Section BasicLemmas.
 
   (** Stuck has no next step, independently of the target formula's mode. *)
   Lemma an_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl_at E X b),
-      ~ entails X b (Cx Q_A phi psi) (Stuck: ctree E B X) w.
+      ~ <( {Stuck: ctree E B X}, w |= phi AN psi )>.
   Proof.
     intros * H; cdestruct H.
     now apply can_step_stuck in Hs.
@@ -37,10 +37,10 @@ Section BasicLemmas.
   (** Hidden branching requires an actual transition from at least one branch. *)
   Lemma an_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
-      entails X false phi (Br c k) w ->
+      <( {Br c k}, w |=L phi )> ->
       (exists y, can_step (k y) w) ->
-      (forall y t' w', |k y, w| ↦ |t', w'| -> entails X b psi t' w') ->
-      entails X b (Cx Q_A phi psi) (Br c k) w.
+      (forall y t' w', |k y, w| ↦ |t', w'| -> <( t', w' |= psi )>) ->
+      <( {Br c k}, w |= phi AN psi )>.
   Proof.
     intros * Hphi Hs Hk; csplit; eauto with ticl.
     - now apply can_step_br.
@@ -51,9 +51,9 @@ Section BasicLemmas.
   (** Visible branching retains an explicit inhabitant to witness progress. *)
   Lemma an_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       (y: Y) w (phi: ticll E) (psi: ticl_at E X b),
-      entails X b (Cx Q_A phi psi) (BrS c k) w <->
-        entails X false phi (BrS c k) w
-        /\ (forall (y: Y), entails X b psi (k y) w).
+      <( {BrS c k}, w |= phi AN psi )> <->
+        <( {BrS c k}, w |=L phi )>
+        /\ (forall (y: Y), <( {k y}, w |= psi )>).
   Proof.
     split; intros.
     - cdestruct H.
@@ -71,8 +71,8 @@ Section BasicLemmas.
   (** Visible step iff lemma for indexed next [AN]. *)
   Lemma an_step: forall {b: bool} (t: ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
-      entails X b (Cx Q_A phi psi) (Step t) w <->
-        entails X false phi (Step t) w /\ entails X b psi t w.
+      <( {Step t}, w |= phi AN psi )> <->
+        <( {Step t}, w |=L phi )> /\ <( t, w |= psi )>.
   Proof.
     split; intros.
     - cdestruct H.
@@ -90,8 +90,8 @@ Section BasicLemmas.
   Lemma an_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
       is_active w ->
-      entails X b (Cx Q_A phi psi) (Vis e k) w <->
-        entails X false phi (Vis e k) w /\ entails X b psi (Vis e k) (Pas e).
+      <( {Vis e k}, w |= phi AN psi )> <->
+        <( {Vis e k}, w |=L phi )> /\ <( {Vis e k}, {Pas e} |= psi )>.
   Proof.
     intros * Ha; split; intros.
     - cdestruct H; split; [eauto with ticl|].
@@ -106,8 +106,8 @@ Section BasicLemmas.
       witnessed by an explicit inhabitant to guarantee progress. *)
   Lemma an_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (v: Y) (phi: ticll E) (psi: ticl_at E X b),
-      entails X b (Cx Q_A phi psi) (Vis e k) (Pas e) <->
-        entails X false phi (Vis e k) (Pas e) /\ (forall (v: Y), entails X b psi (k v) (Act e v)).
+      <( {Vis e k}, {Pas e} |= phi AN psi )> <->
+        <( {Vis e k}, {Pas e} |=L phi )> /\ (forall (v: Y), <( {k v}, {Act e v} |= psi )>).
   Proof.
     split; intros.
     - cdestruct H; split; [eauto with ticl|].
@@ -120,7 +120,7 @@ Section BasicLemmas.
 
   (** Completion successors cannot satisfy a formula in either mode. *)
   Lemma an_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl_at E X b),
-      ~ entails X b (Cx Q_A phi psi) (Ret r: ctree E B X) w.
+      ~ <( {Ret r: ctree E B X}, w |= phi AN psi )>.
   Proof.
     intros * H.
     cdestruct H.

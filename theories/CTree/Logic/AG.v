@@ -27,7 +27,7 @@ Section BasicLemmas.
       (<( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |=L AG φ )>) <->
          <( {Vis e k}, w |=L AG φ )>.
   Proof.
-    intros * Ha; ticl_normalize.
+    intros * Ha.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; [exact Hφ | now apply can_step_vis_ask |].
@@ -44,7 +44,6 @@ Section BasicLemmas.
       (<( {Vis e k}, {Pas e} |=L φ )> /\ forall v, <( {k v}, {Act e v} |=L AG φ )>) <->
          <( {Vis e k}, {Pas e} |=L AG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; [exact Hφ | now apply (can_step_vis_rcv e k v) |].
@@ -61,7 +60,6 @@ Section BasicLemmas.
       (<( {BrS c k}, w |=L φ )> /\ forall (y: Y), <( {k y}, w |=L AG φ )>) <->
         <( {BrS c k}, w |=L AG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
@@ -81,7 +79,6 @@ Section BasicLemmas.
       (<( {Step t}, w |=L φ )> /\ <( t, w |=L AG φ )>) <->
         <( {Step t}, w |=L AG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
@@ -103,7 +100,6 @@ Section BasicLemmas.
       (forall y t' w', |k y, w| ↦ |t', w'| -> <( t', w' |=L AG φ )>) ->
       <( {Br c k}, w |=L AG φ )>.
   Proof.
-    ticl_normalize.
     intros * Hφ Hs Hk; csplit; eauto with ticl.
     - now apply can_step_br.
     - intros t' w' TR.

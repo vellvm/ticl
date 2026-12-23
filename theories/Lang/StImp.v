@@ -355,8 +355,8 @@ Module StImp.
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, {Wait (add x r ctx)} |=L ψ )> ->
-        entails (Ctx * unit) suffix φ (Ret (add x r ctx, tt): ctreeW Ctx B (Ctx * unit)) (Observed (add x r ctx)) ->
-        entails (Ctx * unit) suffix (Cu Q_A ψ φ) (instr_prog [[ x := a ]] ctx) w.
+        <( {Ret (add x r ctx, tt): ctreeW Ctx B (Ctx * unit)}, {Observed (add x r ctx)} |= φ )> ->
+        <( {instr_prog [[ x := a ]] ctx}, w |= ψ AU φ )>.
     Proof.
       unfold instr_prog, instr_exp.
       intros * Hexp Ha Hψ Hψ' Hφ; cbn.
@@ -385,8 +385,8 @@ Module StImp.
     
     Lemma au_cprog_seq {suffix : bool}: forall a b ctx ctx' w w' (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix),
         <( {instr_prog a ctx}, w |=R φ AU ret= {(ctx', tt)} w' )> ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog b ctx') w' ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog [[ a ;;; b ]] ctx) w.
+        <( {instr_prog b ctx'}, w' |= φ AU ψ )> ->
+        <( {instr_prog [[ a ;;; b ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog. 
       intros; cbn.
@@ -411,10 +411,10 @@ Module StImp.
     Lemma au_cprog_ite {suffix : bool}: forall c ctx w (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) (b: bool) t f,
         <( {instr_comp c ctx}, w |=R ret= {(ctx, b)} w )> ->
         (if b then
-           entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog t ctx) w
+           <( {instr_prog t ctx}, w |= φ AU ψ )>
          else
-           entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog f ctx) w) ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog [[ if c then t else f ]] ctx) w.
+           <( {instr_prog f ctx}, w |= φ AU ψ )>) ->
+        <( {instr_prog [[ if c then t else f ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; cbn.
@@ -429,8 +429,8 @@ Module StImp.
     Lemma au_cprog_while_true {suffix : bool}: forall c t w w' (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) ctx ctx',
         <( {instr_comp c ctx}, w |=R ret={(ctx, true)} w )> ->
         <( {instr_prog t ctx}, w |=R φ AU ret={(ctx', tt)} w' )> ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog [[ while c do t done ]] ctx') w' ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog [[ while c do t done ]] ctx) w.
+        <( {instr_prog [[ while c do t done ]] ctx'}, w' |= φ AU ψ )> ->
+        <( {instr_prog [[ while c do t done ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; cbn; intros.
       apply (au_state_iter_next_eq _ _ (b:=suffix)) with tt w' ctx'; eauto with ticl.
@@ -445,12 +445,12 @@ Module StImp.
     (** The loop terminates if [c] evaluates to [false] *)
     Lemma au_cprog_while_false {suffix : bool}: forall c t w (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) ctx,
         <( {instr_comp c ctx}, w |=R ret={(ctx, false)} w )> ->
-        entails (Ctx * unit) suffix ψ (Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)) w ->
-        entails (Ctx * unit) suffix (Cu Q_A φ ψ) (instr_prog [[ while c do t done ]] ctx) w.
+        <( {Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)}, w |= ψ )> ->
+        <( {instr_prog [[ while c do t done ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; cbn; intros.
       unfold instr_stateE; rewrite interp_state_unfold_iter.
-      eapply (u_bind_r_eq (b:=suffix)).
+      eapply (au_bind_r_eq (b:=suffix)).
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
         + apply ticl_is_live in H0.
@@ -505,7 +505,6 @@ Module StImp.
                apply (au_state_ret _ _ (b:=true)).
                apply ret_ret; eauto with ticl.
                exists tt; repeat split; auto with ticl.
-               exact (H ctx_ HR_).
         + (* false *)
           left.
           eapply (au_state_bind_r_eq _ _ (b:=false)); eauto with ticl.
@@ -550,7 +549,6 @@ Module StImp.
             apply (au_state_ret _ _ (b:=true)); apply ret_ret; intuition.
             -- constructor.
             -- constructor.
-            -- exact (H1 ctx_ HR_).
           * (* false *)
             apply (au_state_ret _ _ (b:=true)); apply ret_ret; [exact Hd | exact HR].
     Qed.

@@ -31,7 +31,7 @@ Section BasicLemmas.
       (<( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |=L EG φ )>) <->
          <( {Vis e k}, w |=L EG φ )>.
   Proof.
-    intros * Ha; ticl_normalize.
+    intros * Ha.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; [exact Hφ|].
@@ -47,7 +47,6 @@ Section BasicLemmas.
       (<( {Vis e k}, {Pas e} |=L φ )> /\ exists v, <( {k v}, {Act e v} |=L EG φ )>) <->
          <( {Vis e k}, {Pas e} |=L EG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & v & H).
       csplit; [exact Hφ|].
@@ -63,7 +62,6 @@ Section BasicLemmas.
       (<( {BrS c k}, w |=L φ )> /\ exists (y: Y), <( {k y}, w |=L EG φ )>) <->
         <( {BrS c k}, w |=L EG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & y & H).
       csplit; eauto with ticl.
@@ -84,7 +82,6 @@ Section BasicLemmas.
       (<( {Step t}, w |=L φ )> /\ <( t, w |=L EG φ )>) <->
         <( {Step t}, w |=L EG φ )>.
   Proof.
-    ticl_normalize.
     split; intros.
     - destruct H as (Hφ & H).
       csplit; eauto with ticl.
@@ -104,7 +101,6 @@ Section BasicLemmas.
       (exists y t' w', |k y, w| ↦ |t', w'| /\ <( t', w' |=L EG φ )>) ->
       <( {Br c k}, w |=L EG φ )>.
   Proof.
-    ticl_normalize.
     intros * Hφ (y & t' & w' & TR & H).
     csplit; eauto with ticl.
     exists t', w'; split; eauto with ticl.
@@ -117,7 +113,6 @@ Section BasicLemmas.
       <( {Br c k}, w |=L φ )> /\
       (exists y t' w', |k y, w| ↦ |t', w'| /\ <( t', w' |=L EG φ )>).
   Proof.
-    ticl_normalize.
     intros * H.
     cdestruct H; split; eauto with ticl.
     apply ktrans_br in TR as (y & TR); eauto with ticl.

@@ -502,12 +502,12 @@ Module HeapImp.
     Lemma au_cprog_var_write {b : bool}: forall x a mem r w
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
         let mem' := update_store x r mem in
-        entails (Mem * nat) true (CRet (fun y z => (mem, r) = y /\ w = z)) (instr_exp a mem) w ->
+        <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
         is_active w ->
-        entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Wait mem') ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ x := a }> mem) w.
+        <( {log mem'}, w |=L φ )> ->
+        <( {log mem'}, {Wait mem'} |=L φ )> ->
+        <( {Ret (mem', tt): ctreeW Mem B (Mem * unit)}, {Observed mem'} |= ψ )> ->
+        <( {instr_prog <{ x := a }> mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_exp.
       intros; cbn.
@@ -523,13 +523,13 @@ Module HeapImp.
     Lemma au_cprog_heap_write {b : bool}: forall ae ve mem addr val w
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
         let mem' := update_heap addr val mem in
-        entails (Mem * nat) true (CRet (fun y z => (mem, addr) = y /\ w = z)) (instr_exp ae mem) w ->
-        entails (Mem * nat) true (CRet (fun y z => (mem, val) = y /\ w = z)) (instr_exp ve mem) w ->
+        <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
+        <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
         is_active w ->
-        entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Wait mem') ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapWrite ae ve) mem) w.
+        <( {log mem'}, w |=L φ )> ->
+        <( {log mem'}, {Wait mem'} |=L φ )> ->
+        <( {Ret (mem', tt): ctreeW Mem B (Mem * unit)}, {Observed mem'} |= ψ )> ->
+        <( {instr_prog (CHeapWrite ae ve) mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_exp.
       intros; cbn.
@@ -547,12 +547,12 @@ Module HeapImp.
     Lemma au_cprog_heap_free {b : bool}: forall ae mem addr w
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
         let mem' := free_heap addr mem in
-        entails (Mem * nat) true (CRet (fun y z => (mem, addr) = y /\ w = z)) (instr_exp ae mem) w ->
+        <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
         is_active w ->
-        entails unit false φ (log mem') w ->
-        entails unit false φ (log mem') (Wait mem') ->
-        entails (Mem * unit) b ψ (Ret (mem', tt): ctreeW Mem B (Mem * unit)) (Observed mem') ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog (CHeapFree ae) mem) w.
+        <( {log mem'}, w |=L φ )> ->
+        <( {log mem'}, {Wait mem'} |=L φ )> ->
+        <( {Ret (mem', tt): ctreeW Mem B (Mem * unit)}, {Observed mem'} |= ψ )> ->
+        <( {instr_prog (CHeapFree ae) mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_exp.
       intros; cbn.
@@ -577,9 +577,9 @@ Module HeapImp.
     
     Lemma au_cprog_seq {suffix : bool}: forall a b mem mem' w w'
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) suffix),
-        entails (Mem * unit) true (Cu Q_A φ (CRet (fun y z => (mem', tt) = y /\ w' = z))) (instr_prog a mem) w ->
-        entails (Mem * unit) suffix (Cu Q_A φ ψ) (instr_prog b mem') w' ->
-        entails (Mem * unit) suffix (Cu Q_A φ ψ) (instr_prog <{ a ;;; b }> mem) w.
+        <( {instr_prog a mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
+        <( {instr_prog b mem'}, w' |= φ AU ψ )> ->
+        <( {instr_prog <{ a ;;; b }> mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog.
       intros; cbn.
@@ -603,12 +603,12 @@ Module HeapImp.
     (** If-then-else [if c then t else f] lemmas *)
     Lemma au_cprog_ite {suffix : bool}: forall c mem w
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) suffix) (b: bool) t f,
-        entails (Mem * bool) true (CRet (fun y z => (mem, b) = y /\ w = z)) (instr_comp c mem) w ->
+        <( {instr_comp c mem}, w |=R ret= {(mem, b)} w )> ->
         (if b then
-           entails (Mem * unit) suffix (Cu Q_A φ ψ) (instr_prog t mem) w
+           <( {instr_prog t mem}, w |= φ AU ψ )>
          else
-           entails (Mem * unit) suffix (Cu Q_A φ ψ) (instr_prog f mem) w) ->
-        entails (Mem * unit) suffix (Cu Q_A φ ψ) (instr_prog <{ if c then t else f }> mem) w.
+           <( {instr_prog f mem}, w |= φ AU ψ )>) ->
+        <( {instr_prog <{ if c then t else f }> mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp. 
       intros; cbn.
@@ -621,10 +621,10 @@ Module HeapImp.
     (** Unroll one iteration of the while loop if [c] evaluates to [true] *)
     Lemma au_cprog_while_true {b : bool}: forall c t w w'
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b) mem mem',
-        entails (Mem * bool) true (CRet (fun y z => (mem, true) = y /\ w = z)) (instr_comp c mem) w ->
-        entails (Mem * unit) true (Cu Q_A φ (CRet (fun y z => (mem', tt) = y /\ w' = z))) (instr_prog t mem) w ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ while c do t done }> mem') w' ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ while c do t done }> mem) w.
+        <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
+        <( {instr_prog t mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
+        <( {instr_prog <{ while c do t done }> mem'}, w' |= φ AU ψ )> ->
+        <( {instr_prog <{ while c do t done }> mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; cbn; intros.
       apply (au_state_iter_next_eq _ _ (b:=b)) with tt w' mem'; eauto with ticl.
@@ -639,13 +639,13 @@ Module HeapImp.
     (** The loop terminates if [c] evaluates to [false] *)
     Lemma au_cprog_while_false {b : bool}: forall c t w
         (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b) mem,
-        entails (Mem * bool) true (CRet (fun y z => (mem, false) = y /\ w = z)) (instr_comp c mem) w ->
-        entails (Mem * unit) b ψ (Ret (mem, tt): ctreeW Mem B (Mem * unit)) w ->
-        entails (Mem * unit) b (Cu Q_A φ ψ) (instr_prog <{ while c do t done }> mem) w.
+        <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
+        <( {Ret (mem, tt): ctreeW Mem B (Mem * unit)}, w |= ψ )> ->
+        <( {instr_prog <{ while c do t done }> mem}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp; cbn; intros.
       unfold instr_stateE; rewrite interp_state_unfold_iter.
-      eapply (u_bind_r_eq (b:=b) Q_A).
+      eapply (au_bind_r_eq (b:=b)).
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
         + apply ticl_is_live in H0.

@@ -371,7 +371,7 @@ Section CTreeRet.
   Lemma ret_guard: forall (t: ctree E B X) w (R: X -> World E -> Prop),
       <( {Guard t}, w |=R ret R )> <-> <( t, w |=R ret R )>.
   Proof.
-    intros; ticl_normalize; now rewrite sbisim_guard.
+    intros; now rewrite sbisim_guard.
   Qed.
 
   (** A hidden branch whose every branch returns exactly [x] returns [x]. *)

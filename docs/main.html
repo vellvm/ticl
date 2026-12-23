@@ -170,10 +170,10 @@
     The single indexed family <code>ticl E : option Type -&gt; Type</code> uses <code>None</code> for prefixes and <code>Some X</code> for suffixes with native-return postconditions over <code>X</code>.
     The aliases are <code>ticll E := ticl E None</code> and <code>ticlr E X := ticl E (Some X)</code>.
     Both sorts use the shared <code>&lt;( ... )&gt;</code> formula grammar and <code>custom ticl</code> entry: temporal guards are prefixes, next/until inherit their target's index, globals are prefixes, and Boolean operands share an index.</p>
-    <p>For <code>p : ticll E</code>, <code>entailsL X p</code> has domain <code>M E B X -&gt; World E -&gt; Prop</code>; the same prefix can be interpreted at any result type, including an independent <code>Y</code>.
-    For <code>r : ticlr E X</code>, <code>entailsR r</code> has that domain only at the result type <code>X</code> fixed by <code>r</code>.
-    The explicit judgments are <code>&lt;( t, w |=L p )&gt;</code> and <code>&lt;( t, w |=R r )&gt;</code>.
-    These transparent entrypoints specialize the shared evaluator <code>entails X false</code> and <code>entails X true</code>; abstract-mode proofs over <code>f : ticl_at E X b</code> use the raw API <code>entails X b f t w</code>.
+    <p>For <code>p : ticll E</code>, <code>entails X false p</code> has domain <code>M E B X -&gt; World E -&gt; Prop</code>; the same prefix can be interpreted at any result type, including an independent <code>Y</code>.
+    For <code>r : ticlr E X</code>, <code>entails X true r</code> has that domain only at the result type <code>X</code> fixed by <code>r</code>.
+    The judgments <code>&lt;( t, w |=L p )&gt;</code>, <code>&lt;( t, w |=R r )&gt;</code>, and <code>&lt;( t, w |= f )&gt;</code> for <code>f : ticl_at E X b</code> with a variable mode <code>b</code> are all notations for <code>entails</code>.
+    The unapplied predicates are written <code>⟦p⟧L</code>, <code>⟦r⟧R</code>, and <code>⟦f⟧</code>, as in <code>auc ⟦p⟧L ⟦r⟧</code>.
     Native return chooses one result witness for all successors. Constructor laws, relations, structural rules, derivations, and soundness remain shared proof families rather than duplicated prefix/suffix APIs.</p>
     <ul>
         <li><a href="theories/TICL.html/TICL.Logic.Syntax.html#ticl">ticl</a>: Indexed syntax for prefix and suffix formulas.</li>
@@ -185,8 +185,6 @@
         <li><a href="theories/TICL.html/TICL.Logic.Semantics.html#egcF">egcF</a>: Definition for coinductive Exists-Globally (EG) logic.</li>
         <li><a href="theories/TICL.html/TICL.Logic.Kripke.html#can_step">can_step</a>: Definition of can_step for Kripke structures.</li>
         <li><a href="theories/TICL.html/TICL.Logic.Semantics.html#entails">entails</a>: Shared indexed evaluator; <a href="theories/TICL.html/TICL.Logic.Semantics.html#unfold_entails">unfold_entails</a> exposes one semantic layer.</li>
-        <li><a href="theories/TICL.html/TICL.Logic.Semantics.html#entailsL">entailsL</a>: Prefix entailment at an explicitly chosen model result type.</li>
-        <li><a href="theories/TICL.html/TICL.Logic.Semantics.html#entailsR">entailsR</a>: Suffix entailment at the formula's fixed model result type.</li>
     </ul>
 
     <h2 id="ticl-equivalences">Ticl implications and equivalences</h2>
@@ -345,8 +343,8 @@
                 <td>bind</td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#u_bind_r_eq">u_bind_r_eq</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#u_bind_r">u_bind_r</a> (Q_A)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#au_bind_r_eq">au_bind_r_eq</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#au_bind_r">au_bind_r</a>
                         <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#af_log">af_log</a>
                     </div>
                 </td>
@@ -365,8 +363,8 @@
                 </td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#u_bind_r_eq">u_bind_r_eq</a> (Q_E)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#u_bind_r">u_bind_r</a> (Q_E)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#eu_bind_r_eq">eu_bind_r_eq</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#eu_bind_r">eu_bind_r</a>
                         <a href="theories/TICL.html/TICL.CTree.Logic.Bind.html#eu_log">eu_log</a>
                     </div>
                 </td>
@@ -388,12 +386,12 @@
                 <td>iter</td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_prefix_nat">u_iter_prefix_nat</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_prefix">u_iter_prefix</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_split">u_iter_split</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_next">u_iter_next</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_nat">u_iter_nat</a> (Q_A)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter">u_iter</a> (Q_A)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter_prefix_nat">au_iter_prefix_nat</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter_prefix">au_iter_prefix</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter_split">au_iter_split</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter_next">au_iter_next</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter_nat">au_iter_nat</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#au_iter">au_iter</a>
                     </div>
                 </td>
                 <td>
@@ -403,13 +401,13 @@
                 </td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#n_iter_prefix">n_iter_prefix</a> (Q_A)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#an_iter_prefix">an_iter_prefix</a>
                     </div>
                 </td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter_prefix">u_iter_prefix</a> (Q_E)
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#u_iter">u_iter</a> (Q_E)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#eu_iter_prefix">eu_iter_prefix</a>
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#eu_iter">eu_iter</a>
                     </div>
                 </td>
                 <td>
@@ -419,7 +417,7 @@
                 </td>
                 <td>
                     <div class="theorem-link-group">
-                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#n_iter_prefix">n_iter_prefix</a> (Q_E)
+                        <a href="theories/TICL.html/TICL.CTree.Logic.Iter.html#en_iter_prefix">en_iter_prefix</a>
                     </div>
                 </td>
             </tr>
