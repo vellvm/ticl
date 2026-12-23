@@ -44,11 +44,11 @@ Section IterLemmas.
     (phi: ticll E) (psi: ticl_at E X b) :
     (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
-      auc (entails X false phi)
-        (fun t z => entails X b psi t z \/
+      auc ⟦phi⟧L
+        (fun t z => <( t, z |= psi )> \/
           exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ≃ T j)
         (Body i) w) ->
-    forall i w, Inv i w -> entails X b (Cu Q_A phi psi) (T i) w.
+    forall i w, Inv i w -> <( {T i}, w |= phi AU psi )>.
   Proof.
     intros Hshape WfR Hbody i w.
     remember (i,w) as iw eqn:Heq.
@@ -68,11 +68,11 @@ Section IterLemmas.
     (phi: ticll E) (psi: ticl_at E X b) :
     (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
-      euc (entails X false phi)
-        (fun t z => entails X b psi t z \/
+      euc ⟦phi⟧L
+        (fun t z => <( t, z |= psi )> \/
           exists j, Inv j z /\ Rv (j,z) (i,w) /\ t ≃ T j)
         (Body i) w) ->
-    forall i w, Inv i w -> entails X b (Cu Q_E phi psi) (T i) w.
+    forall i w, Inv i w -> <( {T i}, w |= phi EU psi )>.
   Proof.
     intros Hshape WfR Hbody i w.
     remember (i,w) as iw eqn:Heq.
@@ -129,11 +129,11 @@ Section IterLemmas.
     (Inv: I -> World E -> Prop) (phi: ticll E) :
     (forall i, T i ≃ Body i) ->
     (forall i w, Inv i w ->
-      anc (entails X false phi)
-        (auc (entails X false phi)
+      anc ⟦phi⟧L
+        (auc ⟦phi⟧L
           (fun t z => (exists j, Inv j z /\ t ≃ T j) \/
-            agc (entails X false phi) t z)) (Body i) w) ->
-    forall i w, Inv i w -> entails X false (Cg Q_A phi) (T i) w.
+            agc ⟦phi⟧L t z)) (Body i) w) ->
+    forall i w, Inv i w -> <( {T i}, w |=L AG phi )>.
   Proof.
     intros Hshape Hbody.
     setoid_rewrite unfold_entails_ag.
@@ -152,11 +152,11 @@ Section IterLemmas.
     (Inv: I -> World E -> Prop) (phi: ticll E) :
     (forall i, T i ≃ Body i) ->
     (forall i w, Inv i w ->
-      enc (entails X false phi)
-        (euc (entails X false phi)
+      enc ⟦phi⟧L
+        (euc ⟦phi⟧L
           (fun t z => (exists j, Inv j z /\ t ≃ T j) \/
-            egc (entails X false phi) t z)) (Body i) w) ->
-    forall i w, Inv i w -> entails X false (Cg Q_E phi) (T i) w.
+            egc ⟦phi⟧L t z)) (Body i) w) ->
+    forall i w, Inv i w -> <( {T i}, w |=L EG phi )>.
   Proof.
     intros Hshape Hbody.
     setoid_rewrite unfold_entails_eg.
@@ -178,11 +178,10 @@ Section IterLemmas.
     well_founded Rv ->
     (forall i w, Ri i w -> forall cont: I -> ctree E B X,
       (forall j z, Ri j z -> Rv (j,z) (i,w) ->
-        entails X true (CRet P) (cont j) z) ->
-      entails X true (CRet P)
-        (body i >>= fun lr => match lr with
-          | inl j => Guard (cont j) | inr x => Ret x end) w) ->
-    forall i w, Ri i w -> entails X true (CRet P) (CTree.iter body i) w.
+        <( {cont j}, z |=R ret P )>) ->
+      <( {body i >>= fun lr => match lr with
+          | inl j => Guard (cont j) | inr x => Ret x end}, w |=R ret P )>) ->
+    forall i w, Ri i w -> <( {CTree.iter body i}, w |=R ret P )>.
   Proof.
     intros WfR Hbody i w.
     remember (i,w) as iw eqn:Heq; revert i w Heq.
@@ -201,11 +200,10 @@ Section IterLemmas.
     well_founded Rv ->
     (forall i w, Ri i w -> forall cont: I -> ctree E B X,
       (forall j z, Ri j z -> Rv (j,z) (i,w) ->
-        entails X b (Cu q phi psi) (cont j) z) ->
-      entails X b (Cu q phi psi)
-        (body i >>= fun lr => match lr with
-          | inl j => Step (cont j) | inr x => Ret x end) w) ->
-    forall i w, Ri i w -> entails X b (Cu q phi psi) (CTree.iterS body i) w.
+        <( {cont j}, z |= {Cu q phi psi} )>) ->
+      <( {body i >>= fun lr => match lr with
+          | inl j => Step (cont j) | inr x => Ret x end}, w |= {Cu q phi psi} )>) ->
+    forall i w, Ri i w -> <( {CTree.iterS body i}, w |= {Cu q phi psi} )>.
   Proof.
     intros WfR Hbody i w.
     remember (i,w) as iw eqn:Heq; revert i w Heq.
@@ -218,6 +216,34 @@ Section IterLemmas.
     intros j y Hj Hv; exact (IH (j,y) Hv j y eq_refl Hj).
   Qed.
 
+  (** [u_iterS_wf] at [AU]. *)
+  Lemma au_iterS_wf {X I b}
+    (Ri: I -> World E -> Prop) (Rv: relation (I * World E))
+    (body: I -> ctree E B (I + X))
+    (phi: ticll E) (psi: ticl_at E X b) :
+    well_founded Rv ->
+    (forall i w, Ri i w -> forall cont: I -> ctree E B X,
+      (forall j z, Ri j z -> Rv (j,z) (i,w) ->
+        <( {cont j}, z |= phi AU psi )>) ->
+      <( {body i >>= fun lr => match lr with
+          | inl j => Step (cont j) | inr x => Ret x end}, w |= phi AU psi )>) ->
+    forall i w, Ri i w -> <( {CTree.iterS body i}, w |= phi AU psi )>.
+  Proof. apply (u_iterS_wf (b:=b) Q_A). Qed.
+
+  (** [u_iterS_wf] at [EU]. *)
+  Lemma eu_iterS_wf {X I b}
+    (Ri: I -> World E -> Prop) (Rv: relation (I * World E))
+    (body: I -> ctree E B (I + X))
+    (phi: ticll E) (psi: ticl_at E X b) :
+    well_founded Rv ->
+    (forall i w, Ri i w -> forall cont: I -> ctree E B X,
+      (forall j z, Ri j z -> Rv (j,z) (i,w) ->
+        <( {cont j}, z |= phi EU psi )>) ->
+      <( {body i >>= fun lr => match lr with
+          | inl j => Step (cont j) | inr x => Ret x end}, w |= phi EU psi )>) ->
+    forall i w, Ri i w -> <( {CTree.iterS body i}, w |= phi EU psi )>.
+  Proof. apply (u_iterS_wf (b:=b) Q_E). Qed.
+
   (** ** Prefix iteration for either next quantifier *)
   (** The body either already satisfies the next formula or returns an [inl]
       state along a finite decreasing chain in the well-founded relation [Rv]. *)
@@ -227,11 +253,10 @@ Section IterLemmas.
     Ri i w ->
     (forall (i: I) w,
         Ri i w ->
-        entails (I + X) false (Cx q phi psi) (k i) w \/
-        entails (I + X) true
-          (CRet (fun lr w' => exists i', lr = inl i' /\ Ri i' w' /\ Rv i' i))
-          (k i) w) ->
-    entails X false (Cx q phi psi) (iter k i) w.
+        <( {k i}, w |=L {Cx q phi psi} )> \/
+        <( {k i}, w |=R
+          ret {fun lr w' => exists i', lr = inl i' /\ Ri i' w' /\ Rv i' i} )>) ->
+    <( {iter k i}, w |=L {Cx q phi psi} )>.
   Proof.
     intros WfR Hi H.
     generalize dependent k.
@@ -252,13 +277,39 @@ Section IterLemmas.
         apply HindWf; auto with ticl.
   Qed.
 
+  (** [n_iter_prefix] at [AN]. *)
+  Lemma an_iter_prefix {X I} Ri (Rv: relation I) (i: I) w
+    (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    well_founded Rv ->
+    Ri i w ->
+    (forall (i: I) w,
+        Ri i w ->
+        <( {k i}, w |=L phi AN psi )> \/
+        <( {k i}, w |=R
+          ret {fun lr w' => exists i', lr = inl i' /\ Ri i' w' /\ Rv i' i} )>) ->
+    <( {iter k i}, w |=L phi AN psi )>.
+  Proof. apply (n_iter_prefix Q_A). Qed.
+
+  (** [n_iter_prefix] at [EN]. *)
+  Lemma en_iter_prefix {X I} Ri (Rv: relation I) (i: I) w
+    (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    well_founded Rv ->
+    Ri i w ->
+    (forall (i: I) w,
+        Ri i w ->
+        <( {k i}, w |=L phi EN psi )> \/
+        <( {k i}, w |=R
+          ret {fun lr w' => exists i', lr = inl i' /\ Ri i' w' /\ Rv i' i} )>) ->
+    <( {iter k i}, w |=L phi EN psi )>.
+  Proof. apply (n_iter_prefix Q_E). Qed.
+
   (** One unfolding of an until proof whose body returns a continuing state. *)
   Lemma u_iter_next{X I b} (q: ticlq) R (i: I) w
       (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
-    entails (I + X) true
-      (Cu q phi (CRet (fun lr w => exists i', lr = inl i' /\ R i' w))) (k i) w ->
-    (forall i w, R i w -> entails X b (Cu q phi psi) (iter k i) w) ->
-    entails X b (Cu q phi psi) (iter k i) w.
+    <( {k i}, w |=R
+      {Cu q phi <( ret {fun lr w => exists i', lr = inl i' /\ R i' w} )>} )> ->
+    (forall i w, R i w -> <( {iter k i}, w |= {Cu q phi psi} )>) ->
+    <( {iter k i}, w |= {Cu q phi psi} )>.
   Proof.
     unfold iter, MonadIter_ctree.
     intros Hbody Hnext.
@@ -270,6 +321,24 @@ Section IterLemmas.
       rewrite sbisim_guard; now apply Hnext.
   Qed.
 
+  (** [u_iter_next] at [AU]. *)
+  Lemma au_iter_next{X I b} R (i: I) w
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+    <( {k i}, w |=R
+      phi AU ret {fun lr w => exists i', lr = inl i' /\ R i' w} )> ->
+    (forall i w, R i w -> <( {iter k i}, w |= phi AU psi )>) ->
+    <( {iter k i}, w |= phi AU psi )>.
+  Proof. apply (u_iter_next (b:=b) Q_A). Qed.
+
+  (** [u_iter_next] at [EU]. *)
+  Lemma eu_iter_next{X I b} R (i: I) w
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+    <( {k i}, w |=R
+      phi EU ret {fun lr w => exists i', lr = inl i' /\ R i' w} )> ->
+    (forall i w, R i w -> <( {iter k i}, w |= phi EU psi )>) ->
+    <( {iter k i}, w |= phi EU psi )>.
+  Proof. apply (u_iter_next (b:=b) Q_E). Qed.
+
   (** Split liveness between an established region and a decreasing continuation. *)
   Lemma u_iter_split{X I b} (q: ticlq) R Ri
       (Rv: relation (I * World E)) (i: I) w
@@ -278,15 +347,15 @@ Section IterLemmas.
     is_live w ->
     R i w ->
     (forall i w, is_live w -> Ri i w ->
-      entails X b (Cu q phi psi) (iter k i) w) ->
+      <( {iter k i}, w |= {Cu q phi psi} )>) ->
     (forall i w, is_live w -> R i w ->
-      entails (I + X) true
-        (Cu q phi (CRet (fun lr w' => exists i', lr = inl i' /\
-          is_live w' /\ Ri i' w'))) (k i) w \/
-      entails (I + X) true
-        (Cu q phi (CRet (fun lr w' => exists i', lr = inl i' /\
-          is_live w' /\ R i' w' /\ Rv (i', w') (i, w)))) (k i) w) ->
-    entails X b (Cu q phi psi) (iter k i) w.
+      <( {k i}, w |=R
+        {Cu q phi <( ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ Ri i' w'} )>} )> \/
+      <( {k i}, w |=R
+        {Cu q phi <( ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ R i' w' /\ Rv (i', w') (i, w)} )>} )>) ->
+    <( {iter k i}, w |= {Cu q phi psi} )>.
   Proof.
     intros WfR.
     revert i w.
@@ -306,6 +375,44 @@ Section IterLemmas.
       + intros j w' (Hd' & Hj & Hv).
         eapply (IH (j, w') Hv j w' eq_refl); eauto.
   Qed.
+
+  (** [u_iter_split] at [AU]. *)
+  Lemma au_iter_split{X I b} R Ri
+      (Rv: relation (I * World E)) (i: I) w
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+    well_founded Rv ->
+    is_live w ->
+    R i w ->
+    (forall i w, is_live w -> Ri i w ->
+      <( {iter k i}, w |= phi AU psi )>) ->
+    (forall i w, is_live w -> R i w ->
+      <( {k i}, w |=R
+        phi AU ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ Ri i' w'} )> \/
+      <( {k i}, w |=R
+        phi AU ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ R i' w' /\ Rv (i', w') (i, w)} )>) ->
+    <( {iter k i}, w |= phi AU psi )>.
+  Proof. apply (u_iter_split (b:=b) Q_A). Qed.
+
+  (** [u_iter_split] at [EU]. *)
+  Lemma eu_iter_split{X I b} R Ri
+      (Rv: relation (I * World E)) (i: I) w
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+    well_founded Rv ->
+    is_live w ->
+    R i w ->
+    (forall i w, is_live w -> Ri i w ->
+      <( {iter k i}, w |= phi EU psi )>) ->
+    (forall i w, is_live w -> R i w ->
+      <( {k i}, w |=R
+        phi EU ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ Ri i' w'} )> \/
+      <( {k i}, w |=R
+        phi EU ret {fun lr w' => exists i', lr = inl i' /\
+          is_live w' /\ R i' w' /\ Rv (i', w') (i, w)} )>) ->
+    <( {iter k i}, w |= phi EU psi )>.
+  Proof. apply (u_iter_split (b:=b) Q_E). Qed.
       
   (** ** Direct-body prefix iteration for either until quantifier *)
   (** The body either already satisfies the prefix until formula, without having
@@ -319,12 +426,12 @@ Section IterLemmas.
     (forall (i: I) w,
         is_live w ->
         R i w ->
-        entails (I + X) false (Cu q phi psi) (k i) w \/
-        entails (I + X) true
-          (Cu q phi (CRet (fun lr w' =>
+        <( {k i}, w |=L {Cu q phi psi} )> \/
+        <( {k i}, w |=R
+          {Cu q phi <( ret {fun lr w' =>
             exists i', lr = inl i' /\ is_live w' /\ R i' w' /\
-              Rv (i', w') (i, w)))) (k i) w) ->
-    entails X false (Cu q phi psi) (iter k i) w.
+              Rv (i', w') (i, w)} )>} )>) ->
+    <( {iter k i}, w |=L {Cu q phi psi} )>.
   Proof.
     intros WfR.
     revert i w.
@@ -348,6 +455,40 @@ Section IterLemmas.
         eapply (IH (j, w') Hv j w' eq_refl); eauto.
   Qed.
 
+  (** [u_iter_prefix] at [AU]. *)
+  Lemma au_iter_prefix {X I} R (Rv: relation (I * World E))
+    (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    well_founded Rv ->
+    is_live w ->
+    R i w ->
+    (forall (i: I) w,
+        is_live w ->
+        R i w ->
+        <( {k i}, w |=L phi AU psi )> \/
+        <( {k i}, w |=R
+          phi AU ret {fun lr w' =>
+            exists i', lr = inl i' /\ is_live w' /\ R i' w' /\
+              Rv (i', w') (i, w)} )>) ->
+    <( {iter k i}, w |=L phi AU psi )>.
+  Proof. apply (u_iter_prefix Q_A). Qed.
+
+  (** [u_iter_prefix] at [EU]. *)
+  Lemma eu_iter_prefix {X I} R (Rv: relation (I * World E))
+    (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    well_founded Rv ->
+    is_live w ->
+    R i w ->
+    (forall (i: I) w,
+        is_live w ->
+        R i w ->
+        <( {k i}, w |=L phi EU psi )> \/
+        <( {k i}, w |=R
+          phi EU ret {fun lr w' =>
+            exists i', lr = inl i' /\ is_live w' /\ R i' w' /\
+              Rv (i', w') (i, w)} )>) ->
+    <( {iter k i}, w |=L phi EU psi )>.
+  Proof. apply (u_iter_prefix Q_E). Qed.
+
   (** Natural-number ranks instantiate the same direct-body prefix algorithm. *)
   Lemma u_iter_prefix_nat {X I} (q: ticlq) Ri (f: I -> World E -> nat)
     (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
@@ -356,17 +497,49 @@ Section IterLemmas.
     (forall (i: I) w,
         is_live w ->
         Ri i w ->
-        entails (I + X) false (Cu q phi psi) (k i) w \/
-        entails (I + X) true
-          (Cu q phi (CRet (fun lr w' =>
+        <( {k i}, w |=L {Cu q phi psi} )> \/
+        <( {k i}, w |=R
+          {Cu q phi <( ret {fun lr w' =>
             exists i', lr = inl i' /\ is_live w' /\ Ri i' w' /\
-              f i' w' < f i w))) (k i) w) ->
-    entails X false (Cu q phi psi) (iter k i) w.
+              f i' w' < f i w} )>} )>) ->
+    <( {iter k i}, w |=L {Cu q phi psi} )>.
   Proof.
     intros.
     eapply (u_iter_prefix q Ri (ltof _ (fun '(i, w) => f i w))); auto.
     apply well_founded_ltof.
   Qed.
+
+  (** [u_iter_prefix_nat] at [AU]. *)
+  Lemma au_iter_prefix_nat {X I} Ri (f: I -> World E -> nat)
+    (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    is_live w ->
+    Ri i w ->
+    (forall (i: I) w,
+        is_live w ->
+        Ri i w ->
+        <( {k i}, w |=L phi AU psi )> \/
+        <( {k i}, w |=R
+          phi AU ret {fun lr w' =>
+            exists i', lr = inl i' /\ is_live w' /\ Ri i' w' /\
+              f i' w' < f i w} )>) ->
+    <( {iter k i}, w |=L phi AU psi )>.
+  Proof. apply (u_iter_prefix_nat Q_A). Qed.
+
+  (** [u_iter_prefix_nat] at [EU]. *)
+  Lemma eu_iter_prefix_nat {X I} Ri (f: I -> World E -> nat)
+    (i: I) w (k: I -> ctree E B (I + X)) (phi psi: ticll E):
+    is_live w ->
+    Ri i w ->
+    (forall (i: I) w,
+        is_live w ->
+        Ri i w ->
+        <( {k i}, w |=L phi EU psi )> \/
+        <( {k i}, w |=R
+          phi EU ret {fun lr w' =>
+            exists i', lr = inl i' /\ is_live w' /\ Ri i' w' /\
+              f i' w' < f i w} )>) ->
+    <( {iter k i}, w |=L phi EU psi )>.
+  Proof. apply (u_iter_prefix_nat Q_E). Qed.
 
   (** Return-driven iteration: continuing returns decrease the rank, while exiting
       returns establish the indexed target at the output tree's result type. *)
@@ -376,13 +549,12 @@ Section IterLemmas.
     well_founded Rv ->
     Inv i w ->
     (forall s w, Inv s w ->
-      entails (I + X) true
-        (Cu q phi (CRet (fun lr w' =>
+      <( {k s}, w |=R {Cu q phi <( ret {fun lr w' =>
           match lr with
           | inl s' => Inv s' w' /\ Rv (s', w') (s, w)
-          | inr r => entails X b psi (Ret r : ctree E B X) w'
-          end))) (k s) w) ->
-    entails X b (Cu q phi psi) (iter k i) w.
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>} )>) ->
+    <( {iter k i}, w |= {Cu q phi psi} )>.
   Proof.
     intros WfR.
     revert i w.
@@ -408,19 +580,48 @@ Section IterLemmas.
       + destruct q; cleft; exact Hret.
   Qed.
 
+  (** [u_iter] at [AU]. *)
+  Lemma au_iter{X I b} Inv (Rv: relation (I * World E))
+      (i: I) w (k: I -> ctree E B (I + X))
+      (phi: ticll E) (psi: ticl_at E X b):
+    well_founded Rv ->
+    Inv i w ->
+    (forall s w, Inv s w ->
+      <( {k s}, w |=R phi AU ret {fun lr w' =>
+          match lr with
+          | inl s' => Inv s' w' /\ Rv (s', w') (s, w)
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>) ->
+    <( {iter k i}, w |= phi AU psi )>.
+  Proof. apply (u_iter (b:=b) Q_A). Qed.
+
+  (** [u_iter] at [EU]. *)
+  Lemma eu_iter{X I b} Inv (Rv: relation (I * World E))
+      (i: I) w (k: I -> ctree E B (I + X))
+      (phi: ticll E) (psi: ticl_at E X b):
+    well_founded Rv ->
+    Inv i w ->
+    (forall s w, Inv s w ->
+      <( {k s}, w |=R phi EU ret {fun lr w' =>
+          match lr with
+          | inl s' => Inv s' w' /\ Rv (s', w') (s, w)
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>) ->
+    <( {iter k i}, w |= phi EU psi )>.
+  Proof. apply (u_iter (b:=b) Q_E). Qed.
+
   (** Natural-valued ranks for the return-driven algorithm. *)
   Lemma u_iter_nat{X I b} (q: ticlq) Inv (f: I -> World E -> nat)
       (i: I) w (k: I -> ctree E B (I + X))
       (phi: ticll E) (psi: ticl_at E X b):
     Inv i w ->
     (forall s w, Inv s w ->
-      entails (I + X) true
-        (Cu q phi (CRet (fun lr w' =>
+      <( {k s}, w |=R {Cu q phi <( ret {fun lr w' =>
           match lr with
           | inl s' => Inv s' w' /\ f s' w' < f s w
-          | inr r => entails X b psi (Ret r : ctree E B X) w'
-          end))) (k s) w) ->
-    entails X b (Cu q phi psi) (iter k i) w.
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>} )>) ->
+    <( {iter k i}, w |= {Cu q phi psi} )>.
   Proof.
     intros Hinv Hbody.
     eapply (u_iter (b:=b) q Inv (ltof _ (fun '(s, w) => f s w))).
@@ -428,6 +629,34 @@ Section IterLemmas.
     - exact Hinv.
     - exact Hbody.
   Qed.
+
+  (** [u_iter_nat] at [AU]. *)
+  Lemma au_iter_nat{X I b} Inv (f: I -> World E -> nat)
+      (i: I) w (k: I -> ctree E B (I + X))
+      (phi: ticll E) (psi: ticl_at E X b):
+    Inv i w ->
+    (forall s w, Inv s w ->
+      <( {k s}, w |=R phi AU ret {fun lr w' =>
+          match lr with
+          | inl s' => Inv s' w' /\ f s' w' < f s w
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>) ->
+    <( {iter k i}, w |= phi AU psi )>.
+  Proof. apply (u_iter_nat (b:=b) Q_A). Qed.
+
+  (** [u_iter_nat] at [EU]. *)
+  Lemma eu_iter_nat{X I b} Inv (f: I -> World E -> nat)
+      (i: I) w (k: I -> ctree E B (I + X))
+      (phi: ticll E) (psi: ticl_at E X b):
+    Inv i w ->
+    (forall s w, Inv s w ->
+      <( {k s}, w |=R phi EU ret {fun lr w' =>
+          match lr with
+          | inl s' => Inv s' w' /\ f s' w' < f s w
+          | inr r => <( {Ret r : ctree E B X}, w' |= psi )>
+          end} )>) ->
+    <( {iter k i}, w |= phi EU psi )>.
+  Proof. apply (u_iter_nat (b:=b) Q_E). Qed.
   
   
   (** ** Iteration lemmas for the coinductive [AG] operator *)
@@ -481,7 +710,7 @@ Section IterLemmas.
         * (* a state inside the round *)
           pose proof Hstep as (Hpu & Hsu & Hnext); destruct IH as (_ & _ & IH).
           apply (b_chain RR); split3.
-          -- apply Habs; apply (u_bind_r (b:=false) Q_A) with
+          -- apply Habs; apply (au_bind_r (b:=false)) with
                (R:=fun (lr: I+X) (w0: World E) => exists i' : I, lr = inl i' /\ R i' w0);
                [apply ticl_au; now apply StepA |].
              intros [l | r] z' (i' & Hinv & HR'); inv Hinv.

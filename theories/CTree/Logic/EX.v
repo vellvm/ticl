@@ -26,7 +26,7 @@ Section BasicLemmas.
 
   (** A stuck tree does not satisfy [φ EN ψ], at either formula mode. *)
   Lemma en_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl_at E X b),
-      ~ entails X b (Cx Q_E φ ψ) (Stuck: ctree E B X) w.
+      ~ <( {Stuck: ctree E B X}, w |= φ EN ψ )>.
   Proof.
     intros * H; cdestruct H.
     now apply ktrans_stuck in TR.
@@ -35,9 +35,9 @@ Section BasicLemmas.
   (** Hidden branching retains a transition from the selected branch. *)
   Lemma en_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (Cx Q_E φ ψ) (Br c k) w <->
-        entails X false φ (Br c k) w
-        /\ (exists (y: Y) t' w', |k y, w| ↦ |t', w'| /\ entails X b ψ t' w').
+      <( {Br c k}, w |= φ EN ψ )> <->
+        <( {Br c k}, w |=L φ )>
+        /\ (exists (y: Y) t' w', |k y, w| ↦ |t', w'| /\ <( t', w' |= ψ )>).
   Proof.
     split; intros.
     - cdestruct H; split; eauto with ticl.
@@ -51,9 +51,9 @@ Section BasicLemmas.
   (** Visible branching exposes a successor satisfying the indexed target. *)
   Lemma en_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (Cx Q_E φ ψ) (BrS c k) w <->
-        entails X false φ (BrS c k) w
-        /\ (exists (y: Y), entails X b ψ (k y) w).
+      <( {BrS c k}, w |= φ EN ψ )> <->
+        <( {BrS c k}, w |=L φ )>
+        /\ (exists (y: Y), <( {k y}, w |= ψ )>).
   Proof.
     split; intros.
     - cdestruct H.
@@ -69,8 +69,8 @@ Section BasicLemmas.
   (** A visible step exposes its continuation at the same world. *)
   Lemma en_step: forall {b: bool} (t: ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (Cx Q_E φ ψ) (Step t) w <->
-        entails X false φ (Step t) w /\ entails X b ψ t w.
+      <( {Step t}, w |= φ EN ψ )> <->
+        <( {Step t}, w |=L φ )> /\ <( t, w |= ψ )>.
   Proof.
     split; intros.
     - cdestruct H.
@@ -87,8 +87,8 @@ Section BasicLemmas.
   Lemma en_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
       is_active w ->
-      entails X b (Cx Q_E φ ψ) (Vis e k) w <->
-        entails X false φ (Vis e k) w /\ entails X b ψ (Vis e k) (Pas e).
+      <( {Vis e k}, w |= φ EN ψ )> <->
+        <( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |= ψ )>.
   Proof.
     intros * Ha; split; intros.
     - cdestruct H.
@@ -101,8 +101,8 @@ Section BasicLemmas.
   (** A visible event that asked exposes the selected answer and its world. *)
   Lemma en_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (Cx Q_E φ ψ) (Vis e k) (Pas e) <->
-        entails X false φ (Vis e k) (Pas e) /\ (exists (v: Y), entails X b ψ (k v) (Act e v)).
+      <( {Vis e k}, {Pas e} |= φ EN ψ )> <->
+        <( {Vis e k}, {Pas e} |=L φ )> /\ (exists (v: Y), <( {k v}, {Act e v} |= ψ )>).
   Proof.
     split; intros.
     - cdestruct H.
@@ -114,7 +114,7 @@ Section BasicLemmas.
 
   (** Return completion cannot satisfy an indexed next target. *)
   Lemma en_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl_at E X b),
-      ~ entails X b (Cx Q_E φ ψ) (Ret r: ctree E B X) w.
+      ~ <( {Ret r: ctree E B X}, w |= φ EN ψ )>.
   Proof.
     intros * H.
     cdestruct H.
@@ -134,7 +134,7 @@ Section WriterLemmas.
       is_active w ->
       <( {log x: ctreeW S B unit}, w |=R EX (EX ret=tt {Observed x}) )>.
   Proof.
-    intros; ticl_normalize.
+    intros.
     unfold log, CTree.trigger.
     apply (en_vis_ask (b:=true)); auto; split.
     - csplit; eauto with ticl.

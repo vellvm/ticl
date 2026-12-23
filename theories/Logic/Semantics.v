@@ -337,85 +337,80 @@ Section Entailment.
       intros; try destruct q; reflexivity.
   Qed.
   Global Opaque entails.
-
-  Definition entailsL (X : Type) (p : ticll E) : MP X :=
-    entails X false p.
-  Definition entailsR {X : Type} (p : ticlr E X) : MP X :=
-    entails X true p.
 End Entailment.
 
 (* Entailment notation *)
 Import TiclNotations.
 Local Open Scope ticl_scope.
 
-Notation "t , w |=L p" := (@entails _ _ _ _ _ false p t w)
-  (in custom ticl at level 80, p custom ticl,
-   right associativity, only printing) : ticl_scope.
-Notation "t , w |=R p" := (@entails _ _ _ _ _ true p t w)
-  (in custom ticl at level 80, p custom ticl,
-   right associativity, only printing) : ticl_scope.
-Notation "t , w |=L p" := (entailsL _ p t w)
-  (in custom ticl at level 80, p custom ticl,
-   right associativity) : ticl_scope.
-Notation "t , w |=R p" := (entailsR p t w)
-  (in custom ticl at level 80, p custom ticl,
-   right associativity) : ticl_scope.
+(** Denotation of a formula as a predicate on trees and worlds. Declared before the
+    judgments, so a fully applied denotation prints as a judgment. *)
+Notation "⟦ p ⟧" := (@entails _ _ _ _ _ _ p)
+  (at level 0, p custom ticl at level 95, format "⟦ p ⟧") : ticl_scope.
+Notation "⟦ p ⟧L" := (@entails _ _ _ _ _ false p)
+  (at level 0, p custom ticl at level 95, format "⟦ p ⟧L") : ticl_scope.
+Notation "⟦ p ⟧R" := (@entails _ _ _ _ _ true p)
+  (at level 0, p custom ticl at level 95, format "⟦ p ⟧R") : ticl_scope.
 
-Ltac ticl_normalize := cbv beta zeta delta [entailsL entailsR].
-Tactic Notation "ticl_normalize" "in" hyp(H) :=
-  cbv beta zeta delta [entailsL entailsR] in H.
+(** Judgments: [|=] when the mode is a variable, [|=L] for prefix and [|=R] for suffix formulas. *)
+Notation "t , w |= p" := (@entails _ _ _ _ _ _ p t w)
+  (in custom ticl at level 80, p custom ticl, right associativity) : ticl_scope.
+Notation "t , w |=L p" := (@entails _ _ _ _ _ false p t w)
+  (in custom ticl at level 80, p custom ticl, right associativity) : ticl_scope.
+Notation "t , w |=R p" := (@entails _ _ _ _ _ true p t w)
+  (in custom ticl at level 80, p custom ticl, right associativity) : ticl_scope.
 
 (** * Constructor laws, shared across modes. *)
 Lemma ticl_now `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
-  entails X false (CNow p) t w <-> p w /\ is_live w.
+  <( t, w |=L now p )> <-> p w /\ is_live w.
 Proof. reflexivity. Qed.
 Lemma ticl_pure `{KMS : Kripke M E B} X : forall (t : M E B X) w,
   <( t,w |=L pure )> <-> w = Pure.
-Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intros ->; now split; constructor]. Qed.
+Proof. intros; rewrite ticl_now; split; [intros []; assumption | intros ->; now split; constructor]. Qed.
 Lemma ticl_act `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
   <( t,w |=L act p )> <-> act_with p w.
-Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
+Proof. intros; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
 Lemma ticl_pas `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
   <( t,w |=L pas p )> <-> pas_with p w.
-Proof. intros; ticl_normalize; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
+Proof. intros; rewrite ticl_now; split; [intros []; assumption | intro H; split; [exact H | inv H; constructor]]. Qed.
 Lemma ticl_ret `{KMS : Kripke M E B} X : forall (t : M E B X) w (p : X -> World E -> Prop),
-  entails X true (CRet p) t w <-> exists x, p x w /\ anc (fun _ w => is_live w) (fun _ => done_of x w) t w.
+  <( t, w |=R ret p )> <-> exists x, p x w /\ anc (fun _ w => is_live w) (fun _ => done_of x w) t w.
 Proof. intros; rewrite unfold_entails; reflexivity. Qed.
 #[global] Hint Resolve ticl_now ticl_pure ticl_act ticl_pas ticl_ret : ticl.
 
 Lemma ticl_an `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cx Q_A p r) t w <-> entails X false p t w /\ can_step t w /\ forall t' w', ktrans t w t' w' -> entails X b r t' w'.
+  <( t, w |= p AN r )> <-> <( t, w |=L p )> /\ can_step t w /\ forall t' w', ktrans t w t' w' -> <( t', w' |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
 Lemma ticl_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cx Q_E p r) t w <-> entails X false p t w /\ exists t' w', ktrans t w t' w' /\ entails X b r t' w'.
+  <( t, w |= p EN r )> <-> <( t, w |=L p )> /\ exists t' w', ktrans t w t' w' /\ <( t', w' |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
 Lemma ticl_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cu Q_A p r) t w <-> auc (entails X false p) (entails X b r) t w.
+  <( t, w |= p AU r )> <-> auc ⟦p⟧L ⟦r⟧ t w.
 Proof. destruct b; reflexivity. Qed.
 
 Lemma ticl_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cu Q_E p r) t w <-> euc (entails X false p) (entails X b r) t w.
+  <( t, w |= p EU r )> <-> euc ⟦p⟧L ⟦r⟧ t w.
 Proof. destruct b; reflexivity. Qed.
 
 Lemma ticl_and `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl_at E X b),
-  entails X b (CAnd p r) t w <-> entails X b p t w /\ entails X b r t w.
+  <( t, w |= p /\ r )> <-> <( t, w |= p )> /\ <( t, w |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
 Lemma ticl_or `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl_at E X b),
-  entails X b (COr p r) t w <-> entails X b p t w \/ entails X b r t w.
+  <( t, w |= p \/ r )> <-> <( t, w |= p )> \/ <( t, w |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
 #[global] Hint Resolve ticl_an ticl_en : ticl.
 Lemma ticl_an_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cx Q_A p r) t w -> entails X b (Cx Q_E p r) t w.
+  <( t, w |= p AN r )> -> <( t, w |= p EN r )>.
 Proof.
   intros * H; apply ticl_an in H as (Hp & (t' & w' & TR) & Hnext).
   apply ticl_en; split; [exact Hp | exists t', w'; auto].
 Qed.
 Lemma ticl_au_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cu Q_A p r) t w -> entails X b (Cu Q_E p r) t w.
+  <( t, w |= p AU r )> -> <( t, w |= p EU r )>.
 Proof.
   intros * H; apply ticl_au in H; apply ticl_eu; induction H.
   - now apply MatchE.
@@ -423,22 +418,22 @@ Proof.
     apply StepE; split; [exact Hp | exists t', w'; auto].
 Qed.
 Lemma ticl_an_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cx Q_A p r) t w -> entails X b (Cu Q_A p r) t w.
+  <( t, w |= p AN r )> -> <( t, w |= p AU r )>.
 Proof.
   intros * H; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_au.
   apply StepA; split; [exact Hp | split; [exact Hs |]]; intros; apply MatchA; eauto.
 Qed.
 Lemma ticl_en_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
-  entails X b (Cx Q_E p r) t w -> entails X b (Cu Q_E p r) t w.
+  <( t, w |= p EN r )> -> <( t, w |= p EU r )>.
 Proof.
   intros * H; apply ticl_en in H as (Hp & t' & w' & TR & Hr); apply ticl_eu.
   apply StepE; split; [exact Hp | exists t', w'; split; [exact TR | now apply MatchE]].
 Qed.
 Lemma unfold_entails_ag `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
-  entails X false (Cg Q_A p) t w = agc (entails X false p) t w.
+  <( t, w |=L AG p )> = agc ⟦p⟧L t w.
 Proof. reflexivity. Qed.
 Lemma unfold_entails_eg `{KMS : Kripke M E B} X : forall (t : M E B X) w p,
-  entails X false (Cg Q_E p) t w = egc (entails X false p) t w.
+  <( t, w |=L EG p )> = egc ⟦p⟧L t w.
 Proof. reflexivity. Qed.
 Lemma anc_is_live `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
   anc p q t w -> is_live w.
@@ -448,7 +443,7 @@ Lemma enc_is_live `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
 Proof. intros * (_ & t' & w' & TR & _); now apply ktrans_is_live with t t' w'. Qed.
 #[global] Hint Resolve enc_is_live anc_is_live : ticl.
 Lemma ticl_is_live `{KMS : Kripke M E B} X : forall b (t : M E B X) w (p : ticl_at E X b),
-  entails X b p t w -> is_live w.
+  <( t, w |= p )> -> is_live w.
 Proof.
   assert (H : forall b (p : ticl_at E X b) (t : M E B X) w, entails X b p t w -> is_live w).
   { apply (@ticl_at_ind E X (fun b p => forall t w, entails X b p t w -> is_live w)).
@@ -461,9 +456,9 @@ Proof.
       + apply ticl_an in H as (Hp & _); eauto.
       + apply ticl_en in H as (Hp & _); eauto.
     - intros q p IHp t w H; destruct q.
-      + rewrite unfold_entails_ag in H; change (agc (entails X false p) t w) in H.
+      + rewrite unfold_entails_ag in H.
         step in H; destruct H as (Hp & _); eauto.
-      + rewrite unfold_entails_eg in H; change (egc (entails X false p) t w) in H.
+      + rewrite unfold_entails_eg in H.
         step in H; destruct H as (Hp & _); eauto.
     - intros b p IHp r IHr t w H; apply ticl_and in H; destruct H; eauto.
     - intros b p IHp r IHr t w H; apply ticl_or in H; destruct H; eauto. }
@@ -474,9 +469,8 @@ Qed.
     The postcondition is evaluated at the unchanged predecessor world. *)
 Lemma ret_done_next `{KMS: Kripke M E B} {X}
     (R : X -> World E -> Prop) (t : M E B X) w :
-  entails X true (CRet R) t w ->
-  anc (entails X false (CNow (fun _ => True)))
-    (fun _ wd => done_with R wd) t w.
+  <( t, w |=R ret R )> ->
+  anc ⟦⊤⟧L (fun _ wd => done_with R wd) t w.
 Proof.
   intros H; apply ticl_ret in H as (x & HR & Hd & Hs & Htr).
   split; [rewrite unfold_entails; now split | split; [exact Hs |]].
@@ -486,9 +480,8 @@ Qed.
 (** Universal eventual native return includes the final value transition. *)
 Lemma af_ret_done `{KMS: Kripke M E B} {X}
     (R : X -> World E -> Prop) (t : M E B X) w :
-  entails X true (Cu Q_A (CNow (fun _ => True)) (CRet R)) t w ->
-  auc (entails X false (CNow (fun _ => True)))
-    (fun _ wd => done_with R wd) t w.
+  <( t, w |=R AF ret R )> ->
+  auc ⟦⊤⟧L (fun _ wd => done_with R wd) t w.
 Proof.
   rewrite ticl_au; revert t w.
   apply (auc_ind (fun t w =>
@@ -503,9 +496,8 @@ Qed.
 (** Existential eventual native return includes one final value transition. *)
 Lemma ef_ret_done `{KMS: Kripke M E B} {X}
     (R : X -> World E -> Prop) (t : M E B X) w :
-  entails X true (Cu Q_E (CNow (fun _ => True)) (CRet R)) t w ->
-  euc (entails X false (CNow (fun _ => True)))
-    (fun _ wd => done_with R wd) t w.
+  <( t, w |=R EF ret R )> ->
+  euc ⟦⊤⟧L (fun _ wd => done_with R wd) t w.
 Proof.
   rewrite ticl_eu; revert t w.
   apply (euc_ind (fun t w =>
@@ -582,8 +574,7 @@ Qed.
     path from [t, w] is finite, whatever branch is taken. *)
 Theorem af_done_accessible `{Kripke M E B} {X}
     (R : X -> World E -> Prop) (t : M E B X) (w : World E) :
-  auc (entails X false (CNow (fun _ => True)))
-    (fun _ wd => done_with R wd) t w -> Acc kripke_step (t, w).
+  auc ⟦⊤⟧L (fun _ wd => done_with R wd) t w -> Acc kripke_step (t, w).
 Proof.
   revert t w.
   apply (auc_ind (fun t w => Acc kripke_step (t, w))).
@@ -596,21 +587,18 @@ Qed.
 
 (** * Quotation-aware basic tactics. *)
 #[global] Tactic Notation "step" "in" ident(H) :=
-  ticl_normalize in H;
   (lazymatch type of H with
    | @entails ?M ?E ?B ?K ?X false (Cg ?q ?p) ?t ?w =>
        first [rewrite unfold_entails_ag in H | rewrite unfold_entails_eg in H |
          destruct q; [rewrite unfold_entails_ag in H | rewrite unfold_entails_eg in H]]; step_in H
    end || step_in H).
 #[global] Ltac step :=
-  ticl_normalize;
   first [lazymatch goal with
     | |- @entails ?M ?E ?B ?K ?X false (Cg ?q ?p) ?t ?w =>
         first [rewrite unfold_entails_ag | rewrite unfold_entails_eg |
           destruct q; [rewrite unfold_entails_ag | rewrite unfold_entails_eg]]; step_
     end | step_ | red; step_].
 #[global] Ltac cinduction H0 :=
-  ticl_normalize in H0;
   match type of H0 with
   | @entails ?M ?E ?B ?K ?X ?b (Cu Q_A ?p ?r) ?t ?w =>
       let Hau := fresh "Hau" in let HInd := fresh "HInd" in
@@ -627,7 +615,6 @@ Qed.
       is_var q; destruct q; cinduction H0
   end.
 #[global] Ltac coinduction_g R CIH :=
-  ticl_normalize;
   let R' := fresh R in
   repeat setoid_rewrite unfold_entails_ag;
   repeat setoid_rewrite unfold_entails_eg;

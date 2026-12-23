@@ -27,8 +27,8 @@ Section BasicLemmas.
 
   (** Stuckness preserves precisely the indexed until target. *)
   Lemma au_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl_at E X b),
-      entails X b psi (Stuck: ctree E B X) w <->
-      entails X b (Cu Q_A phi psi) (Stuck: ctree E B X) w.
+      <( {Stuck: ctree E B X}, w |= psi )> <->
+      <( {Stuck: ctree E B X}, w |= phi AU psi )>.
   Proof.
     split; intros * H.
     - now cleft.
@@ -40,8 +40,8 @@ Section BasicLemmas.
 
   (** Return-until retains the target-or-next decomposition. *)
   Lemma au_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl_at E X b),
-      entails X b (COr psi (Cx Q_A phi psi)) (Ret r: ctree E B X) w <->
-      entails X b (Cu Q_A phi psi) (Ret r: ctree E B X) w.
+      <( {Ret r: ctree E B X}, w |= psi \/ phi AN psi )> <->
+      <( {Ret r: ctree E B X}, w |= phi AU psi )>.
   Proof.
     split; intros H; cdestruct H.
     - now cleft.
@@ -68,11 +68,11 @@ Section BasicLemmas.
   (** Hidden branching requires actual transitions from its branches. *)
   Lemma au_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
-      entails X false phi (Br c k) w ->
+      <( {Br c k}, w |=L phi )> ->
       (exists y, can_step (k y) w) ->
       (forall y t' w', |k y, w| ↦ |t', w'| ->
-        entails X b (Cu Q_A phi psi) t' w') ->
-      entails X b (Cu Q_A phi psi) (Br c k) w.
+        <( t', w' |= phi AU psi )>) ->
+      <( {Br c k}, w |= phi AU psi )>.
   Proof.
     intros; cright; now apply an_br.
   Qed.
@@ -80,10 +80,10 @@ Section BasicLemmas.
   (** Visible branching keeps an explicit inhabitant to witness progress. *)
   Lemma au_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       (y: Y) w (phi: ticll E) (psi: ticl_at E X b),
-      (entails X b psi (BrS c k) w \/
-         entails X false phi (BrS c k) w /\
-           forall (y: Y), entails X b (Cu Q_A phi psi) (k y) w) <->
-      entails X b (Cu Q_A phi psi) (BrS c k) w.
+      (<( {BrS c k}, w |= psi )> \/
+         <( {BrS c k}, w |=L phi )> /\
+           forall (y: Y), <( {k y}, w |= phi AU psi )>) <->
+      <( {BrS c k}, w |= phi AU psi )>.
   Proof.
     intros; symmetry.
     rewrite equiv_au_an at 1.
@@ -93,9 +93,9 @@ Section BasicLemmas.
   (** Visible step iff lemma for indexed until. *)
   Lemma au_step: forall {b: bool} (t: ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
-      (entails X b psi (Step t) w \/
-         entails X false phi (Step t) w /\ entails X b (Cu Q_A phi psi) t w) <->
-      entails X b (Cu Q_A phi psi) (Step t) w.
+      (<( {Step t}, w |= psi )> \/
+         <( {Step t}, w |=L phi )> /\ <( t, w |= phi AU psi )>) <->
+      <( {Step t}, w |= phi AU psi )>.
   Proof.
     intros; symmetry.
     rewrite equiv_au_an at 1.
@@ -106,10 +106,10 @@ Section BasicLemmas.
   Lemma au_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (phi: ticll E) (psi: ticl_at E X b),
       is_active w ->
-      (entails X b psi (Vis e k) w \/
-         entails X false phi (Vis e k) w /\
-           entails X b (Cu Q_A phi psi) (Vis e k) (Pas e)) <->
-      entails X b (Cu Q_A phi psi) (Vis e k) w.
+      (<( {Vis e k}, w |= psi )> \/
+         <( {Vis e k}, w |=L phi )> /\
+           <( {Vis e k}, {Pas e} |= phi AU psi )>) <->
+      <( {Vis e k}, w |= phi AU psi )>.
   Proof.
     intros b Y e k w phi psi Ha; symmetry.
     rewrite equiv_au_an at 1.
@@ -120,10 +120,10 @@ Section BasicLemmas.
       inhabitant witnesses progress. *)
   Lemma au_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (_: Y) (phi: ticll E) (psi: ticl_at E X b),
-      (entails X b psi (Vis e k) (Pas e) \/
-         entails X false phi (Vis e k) (Pas e) /\
-           forall (v: Y), entails X b (Cu Q_A phi psi) (k v) (Act e v)) <->
-      entails X b (Cu Q_A phi psi) (Vis e k) (Pas e).
+      (<( {Vis e k}, {Pas e} |= psi )> \/
+         <( {Vis e k}, {Pas e} |=L phi )> /\
+           forall (v: Y), <( {k v}, {Act e v} |= phi AU psi )>) <->
+      <( {Vis e k}, {Pas e} |= phi AU psi )>.
   Proof.
     intros b Y e k v0 phi psi; symmetry.
     rewrite equiv_au_an at 1.
@@ -134,10 +134,10 @@ Section BasicLemmas.
   Lemma af_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (psi: ticl_at E X b),
       is_active w ->
-      entails X b psi (Vis e k) w \/
+      <( {Vis e k}, w |= psi )> \/
          (is_live w /\
-           entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e)) <->
-      entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) w.
+           <( {Vis e k}, {Pas e} |= AF psi )>) <->
+      <( {Vis e k}, w |= AF psi )>.
   Proof.
     intros b Y e k w psi Ha; symmetry.
     rewrite equiv_au_an at 1.
@@ -147,10 +147,10 @@ Section BasicLemmas.
   (** Helper version of [au_vis_rcv] for [AF] = [T AU]. *)
   Lemma af_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (_: Y) (psi: ticl_at E X b),
-      entails X b psi (Vis e k) (Pas e) \/
+      <( {Vis e k}, {Pas e} |= psi )> \/
          (is_live (Pas e) /\ forall (v: Y),
-           entails X b (Cu Q_A (CNow (fun _ => True)) psi) (k v) (Act e v)) <->
-      entails X b (Cu Q_A (CNow (fun _ => True)) psi) (Vis e k) (Pas e).
+           <( {k v}, {Act e v} |= AF psi )>) <->
+      <( {Vis e k}, {Pas e} |= AF psi )>.
   Proof.
     intros b Y e k v0 psi; symmetry.
     rewrite equiv_au_an at 1.

@@ -138,18 +138,11 @@ End EquivTiclFormulas.
   eapply (@equiv_ticl_entails_Proper _ _ _ _ X b) : typeclass_instances.
 #[global] Hint Extern 1 (Proper _ (entails ?X ?b)) =>
   eapply (@impl_ticl_entails_Proper _ _ _ _ X b) : typeclass_instances.
-#[global] Hint Extern 1 (Proper _ (entailsL ?X)) =>
-  eapply (@equiv_ticl_entails_Proper _ _ _ _ X false)
-  : typeclass_instances.
-#[global] Hint Extern 1 (Proper _ (entailsL ?X)) =>
-  eapply (@impl_ticl_entails_Proper _ _ _ _ X false)
-  : typeclass_instances.
-#[global] Hint Extern 1 (Proper _ (@entailsR _ _ _ _ ?X)) =>
-  eapply (@equiv_ticl_entails_Proper _ _ _ _ X true)
-  : typeclass_instances.
-#[global] Hint Extern 1 (Proper _ (@entailsR _ _ _ _ ?X)) =>
-  eapply (@impl_ticl_entails_Proper _ _ _ _ X true)
-  : typeclass_instances.
+
+Infix "⋖L" := (impl_ticl _ false) (in custom ticl at level 79, left associativity) : ticl_scope.
+Infix "⩸L" := (equiv_ticl _ false) (in custom ticl at level 79, left associativity) : ticl_scope.
+Infix "⋖R" := (impl_ticl _ true) (in custom ticl at level 79, left associativity) : ticl_scope.
+Infix "⩸R" := (equiv_ticl _ true) (in custom ticl at level 79, left associativity) : ticl_scope.
 
 Section EquivTiclGlobal.
   Context `{KMS : Kripke M E B} {X : Type}.
@@ -172,7 +165,7 @@ Section EquivTiclGlobal.
       [reflexivity | exact pq | reflexivity | exact qp].
   Qed.
   Lemma ret_impl_ticl (P Q : X -> World E -> Prop) :
-    (forall x w, P x w -> Q x w) -> impl_ticl X true (CRet P) (CRet Q).
+    (forall x w, P x w -> Q x w) -> <( ret P ⋖R ret Q )>.
   Proof.
     intros HPQ t w H; apply ticl_ret in H as (x & HR & Hd).
     apply ticl_ret; exists x; split; auto.
@@ -187,8 +180,8 @@ Section EquivTiclGlobal.
   Qed.
   Lemma aur_done_mono (t : M E B X) w (phi : ticll E) (P Q : X -> World E -> Prop) :
     (forall x w, P x w -> Q x w) ->
-    auc (entails X false phi) (fun _ wd => done_with P wd) t w ->
-    auc (entails X false phi) (fun _ wd => done_with Q wd) t w.
+    auc ⟦phi⟧L (fun _ wd => done_with P wd) t w ->
+    auc ⟦phi⟧L (fun _ wd => done_with Q wd) t w.
   Proof.
     intros HPQ H; eapply auc_mono_r; [|exact H].
     intros t' wd Hd; exact (done_with_mono P Q HPQ wd Hd).
@@ -205,7 +198,7 @@ Section TiclEquations.
 
   (** Left injection of [p] into [p \/ q] *)
   Lemma impl_or_injL: forall (p q: ticl_at E X b),
-      impl_ticl X b p (COr p q).
+      p ⋖ <( p \/ q )>.
   Proof.
     intros p q t w R.
     apply ticl_or.
@@ -214,7 +207,7 @@ Section TiclEquations.
 
   (** Right injection of [q] into [p \/ q] *)
   Lemma impl_or_injR: forall (p q: ticl_at E X b),
-      impl_ticl X b q (COr p q).
+      q ⋖ <( p \/ q )>.
   Proof.
     intros p q t w R.
     apply ticl_or.
@@ -223,7 +216,7 @@ Section TiclEquations.
   
   (** Or and implication *)
   Lemma impl_or_impl_or: forall (p q R : ticl_at E X b),      
-      impl_ticl X b (COr p q) R -> impl_ticl X b p R \/ impl_ticl X b q R.
+      <( p \/ q )> ⋖ R -> p ⋖ R \/ q ⋖ R.
   Proof.
     unfold impl_ticl.
     intros.
@@ -235,8 +228,8 @@ Section TiclEquations.
 
   (** And and implication *)
   Lemma impl_or_impl_and: forall (p q R : ticl_at E X b),
-      impl_ticl X b p R /\ impl_ticl X b q R ->
-      impl_ticl X b (COr p q) R.
+      p ⋖ R /\ q ⋖ R ->
+      <( p \/ q )> ⋖ R.
   Proof.
     unfold impl_ticl.
     intros.
@@ -252,7 +245,7 @@ Section TiclEquations.
       But if we chose [q] to hold next, we lose the information that [r] holds next.
   *)
   Lemma impl_an_or: forall (p : ticll E) (q r : ticl_at E X b),
-      impl_ticl X b (COr (Cx Q_A p q) (Cx Q_A p r)) (Cx Q_A p (COr q r)).
+      <( p AN q \/ p AN r )> ⋖ <( p AN (q \/ r) )>.
   Proof.
     unfold impl_ticl.
     intros p q r t' w' Hn.
@@ -269,7 +262,7 @@ Section TiclEquations.
   
   (** [p AU q] is equivalent to [q] or [p] holds now and [p AU q] holds next. *)
   Lemma equiv_au_an (p : ticll E) (q : ticl_at E X b) :
-      equiv_ticl X b (Cu Q_A p q) (COr q (Cx Q_A p (Cu Q_A p q))).
+      <( p AU q )> ⩸ <( q \/ p AN (p AU q) )>.
   Proof.
     split; intros t w H.
     - apply ticl_au in H; apply ticl_or; destruct H as [t w Hq | t w Hs].
@@ -284,7 +277,7 @@ Section TiclEquations.
 
   (** [p EU q] is equivalent to [q] or [p] holds now and [p EU q] holds next. *)
   Lemma equiv_eu_en (p : ticll E) (q : ticl_at E X b) :
-      equiv_ticl X b (Cu Q_E p q) (COr q (Cx Q_E p (Cu Q_E p q))).
+      <( p EU q )> ⩸ <( q \/ p EN (p EU q) )>.
   Proof.
     split; intros t w H.
     - apply ticl_eu in H; apply ticl_or; destruct H as [t w Hq | t w Hs].
@@ -300,7 +293,7 @@ Section TiclEquations.
   (** [p AU (p AN q)] implies [p AN (p AU q)].
       Intuitively, we move the [AN] from the end to the beginning. *)
   Lemma impl_auan_anau: forall (p: ticll E) (q: ticl_at E X b),
-      impl_ticl X b (Cu Q_A p (Cx Q_A p q)) (Cx Q_A p (Cu Q_A p q)).
+      <( p AU (p AN q) )> ⋖ <( p AN (p AU q) )>.
   Proof.
     intros p q t w H.
     cinduction H.
@@ -322,7 +315,7 @@ Section TiclEquations.
   (** [p EU (p EN q)] implies [p EN (p EU q)].
       Intuitively, we move the [EN] from the end to the beginning. *)
   Lemma impl_euen_eneu: forall (p: ticll E) (q: ticl_at E X b),
-      impl_ticl X b (Cu Q_E p (Cx Q_E p q)) (Cx Q_E p (Cu Q_E p q)).
+      <( p EU (p EN q) )> ⋖ <( p EN (p EU q) )>.
   Proof.
     intros p q t w H.
     cinduction H.
@@ -343,7 +336,7 @@ Section TiclEquations.
 
   (** [p AU q] is idempotent. *)
   Lemma equiv_au_idem: forall (p: ticll E) (q: ticl_at E X b),
-      equiv_ticl X b (Cu Q_A p q) (Cu Q_A p (Cu Q_A p q)).
+      <( p AU q )> ⩸ <( p AU (p AU q) )>.
   Proof.
     split; intros * t w H; cinduction H.
     - apply equiv_au_an, ticl_or.
@@ -359,7 +352,7 @@ Section TiclEquations.
 
   (** [p EU q] is idempotent. *)
   Lemma equiv_eu_idem: forall (p: ticll E) (q: ticl_at E X b),
-      equiv_ticl X b (Cu Q_E p q) (Cu Q_E p (Cu Q_E p q)).
+      <( p EU q )> ⩸ <( p EU (p EU q) )>.
   Proof.
     split; unfold impl_ticl; intros; cinduction H.
     - apply equiv_eu_en, ticl_or; left.
@@ -588,9 +581,3 @@ Section TicllEquations.
   Qed.
 
 End TicllEquations.
-
-
-Infix "⋖L" := (impl_ticl _ false) (in custom ticl at level 79, left associativity) : ticl_scope.
-Infix "⩸L" := (equiv_ticl _ false) (in custom ticl at level 79, left associativity) : ticl_scope.
-Infix "⋖R" := (impl_ticl _ true) (in custom ticl at level 79, left associativity) : ticl_scope.
-Infix "⩸R" := (equiv_ticl _ true) (in custom ticl at level 79, left associativity) : ticl_scope.

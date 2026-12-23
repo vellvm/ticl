@@ -213,9 +213,9 @@ Module ME.
     Lemma au_qprog_bind_r {X Y} {b : bool}:
       forall (h : CProg X) (k : X -> CProg Y) q q' (r : X) w w'
         (φ : ticll (writerE T)) (ψ : ticl_at (writerE T) (Q * Y) b),
-        entails (Q * X) true (Cu Q_A φ (TICL.Logic.Syntax.CRet (fun v z => (q', r) = v /\ w' = z))) (instr_prog h q) w ->
-        entails (Q * Y) b (Cu Q_A φ ψ) (instr_prog (k r) q') w' ->
-        entails (Q * Y) b (Cu Q_A φ ψ) (instr_prog (CBind h k) q) w.
+        <( {instr_prog h q}, w |=R φ AU ret= {(q', r)} w' )> ->
+        <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
+        <( {instr_prog (CBind h k) q}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog; cbn; intros.
       eapply au_state_bind_r_eq; eauto with ticl.
@@ -226,8 +226,8 @@ Module ME.
       forall (h : CProg X) (k : X -> CProg Y) q q' (r : X) w w'
         (φ : ticll (writerE T)) (ψ : ticl_at (writerE T) (Q * Y) b),
         <( {instr_prog h q}, w |=R AX (φ AU ret= {(q', r)} w') )> ->
-        entails (Q * Y) b (Cu Q_A φ ψ) (instr_prog (k r) q') w' ->
-        entails (Q * Y) b (Cx Q_A (CNow (fun _ => True)) (Cu Q_A φ ψ)) (instr_prog (CBind h k) q) w.
+        <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
+        <( {instr_prog (CBind h k) q}, w |= AX (φ AU ψ) )>.
     Proof.
       unfold instr_prog; cbn; intros.
       rewrite interp_state_bind.
@@ -241,15 +241,14 @@ Module ME.
         <( {instr_prog (CBind h k) q}, w |=R φ AN ψ )>.
     Proof.
       unfold instr_prog; cbn; intros.
-      ticl_normalize.
       eapply (an_state_bind_l_eq h_queueE q (b:=true)); eauto with ticl.
     Qed.
 
     (** Conditional lemmas *)
     Lemma equiv_ifsome_some {X} {b : bool}:
       forall (k : X -> CProg unit) q (ψ : ticl_at (writerE T) (Q * unit) b) x w,
-        entails (Q * unit) b ψ (instr_prog (k x) q) w <->
-        entails (Q * unit) b ψ (instr_prog (CIfSome (Some x) k) q) w.
+        <( {instr_prog (k x) q}, w |= ψ )> <->
+        <( {instr_prog (CIfSome (Some x) k) q}, w |= ψ )>.
     Proof.
       unfold instr_prog; cbn; intros; eauto.
     Qed.
@@ -280,7 +279,6 @@ Module ME.
               end) ->
       <( {instr_prog (CUntilNone b) q}, w |=R φ AU ψ )>.
     Proof.
-      ticl_normalize.
       unfold instr_prog; intros; cbn.
       eapply au_state_iter_nat with
         (Ri:=fun 'tt (q : Q) (w : WorldW T) =>
@@ -356,7 +354,6 @@ Module ME.
                 <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
       - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
-        ticl_normalize.
         rewrite interp_state_bind.
         eapply (ax_au_bind_r (b:=true)); [exact HR |].
         intros [q_ r_] w'' (-> & Hd'' & HR').

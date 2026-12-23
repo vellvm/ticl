@@ -25,8 +25,8 @@ Section BasicLemmas.
 
   (** A stuck tree satisfies [φ EU ψ] if and only if it satisfies [ψ]. *)
   Lemma eu_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (Cu Q_E φ ψ) (Stuck: ctree E B X) w <->
-      entails X b ψ (Stuck: ctree E B X) w.
+      <( {Stuck: ctree E B X}, w |= φ EU ψ )> <->
+      <( {Stuck: ctree E B X}, w |= ψ )>.
   Proof.
     split; intros.
     - cdestruct H; auto with ticl.
@@ -37,8 +37,8 @@ Section BasicLemmas.
 
   (** A return tree satisfies [φ EU ψ] if and only if it satisfies [ψ] or [φ EN ψ]. *)
   Lemma eu_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X b (COr ψ (Cx Q_E φ ψ)) (Ret r: ctree E B X) w <->
-      entails X b (Cu Q_E φ ψ) (Ret r: ctree E B X) w.
+      <( {Ret r: ctree E B X}, w |= ψ \/ φ EN ψ )> <->
+      <( {Ret r: ctree E B X}, w |= φ EU ψ )>.
   Proof.
     intros b r w φ ψ; split; intro H; cdestruct H.
     - now cleft.
@@ -51,10 +51,10 @@ Section BasicLemmas.
       successor of some branch satisfies [φ EU ψ]. *)
   Lemma eu_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      entails X false φ (Br c k) w ->
+      <( {Br c k}, w |=L φ )> ->
       (exists (y: Y) t' w', |k y, w| ↦ |t', w'| /\
-        entails X b (Cu Q_E φ ψ) t' w') ->
-      entails X b (Cu Q_E φ ψ) (Br c k) w.
+        <( t', w' |= φ EU ψ )>) ->
+      <( {Br c k}, w |= φ EU ψ )>.
   Proof.
     intros b Y c k w φ ψ Hφ Hnext.
     cright; apply (en_br (b:=b)); split; assumption.
@@ -64,10 +64,10 @@ Section BasicLemmas.
       or it satisfies [φ] and some branch satisfies [φ EU ψ]. *)
   Lemma eu_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      (entails X b ψ (BrS c k) w \/
-         entails X false φ (BrS c k) w /\
-           exists (y: Y), entails X b (Cu Q_E φ ψ) (k y) w) <->
-        entails X b (Cu Q_E φ ψ) (BrS c k) w.
+      (<( {BrS c k}, w |= ψ )> \/
+         <( {BrS c k}, w |=L φ )> /\
+           exists (y: Y), <( {k y}, w |= φ EU ψ )>) <->
+        <( {BrS c k}, w |= φ EU ψ )>.
   Proof.
     intros; symmetry.
     rewrite (equiv_eu_en (b:=b)) at 1.
@@ -78,9 +78,9 @@ Section BasicLemmas.
       or it satisfies [φ] and its continuation satisfies [φ EU ψ]. *)
   Lemma eu_step: forall {b: bool} (t: ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
-      (entails X b ψ (Step t) w \/
-         entails X false φ (Step t) w /\ entails X b (Cu Q_E φ ψ) t w) <->
-        entails X b (Cu Q_E φ ψ) (Step t) w.
+      (<( {Step t}, w |= ψ )> \/
+         <( {Step t}, w |=L φ )> /\ <( t, w |= φ EU ψ )>) <->
+        <( {Step t}, w |= φ EU ψ )>.
   Proof.
     intros; symmetry.
     rewrite (equiv_eu_en (b:=b)) at 1.
@@ -92,10 +92,10 @@ Section BasicLemmas.
   Lemma eu_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       w (φ: ticll E) (ψ: ticl_at E X b),
       is_active w ->
-      (entails X b ψ (Vis e k) w \/
-         entails X false φ (Vis e k) w /\
-           entails X b (Cu Q_E φ ψ) (Vis e k) (Pas e)) <->
-        entails X b (Cu Q_E φ ψ) (Vis e k) w.
+      (<( {Vis e k}, w |= ψ )> \/
+         <( {Vis e k}, w |=L φ )> /\
+           <( {Vis e k}, {Pas e} |= φ EU ψ )>) <->
+        <( {Vis e k}, w |= φ EU ψ )>.
   Proof.
     intros * Ha; symmetry.
     rewrite (equiv_eu_en (b:=b)) at 1.
@@ -106,10 +106,10 @@ Section BasicLemmas.
       or it satisfies [φ] and some answer satisfies [φ EU ψ]. *)
   Lemma eu_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
       (φ: ticll E) (ψ: ticl_at E X b),
-      (entails X b ψ (Vis e k) (Pas e) \/
-         entails X false φ (Vis e k) (Pas e) /\
-           exists (v: Y), entails X b (Cu Q_E φ ψ) (k v) (Act e v)) <->
-        entails X b (Cu Q_E φ ψ) (Vis e k) (Pas e).
+      (<( {Vis e k}, {Pas e} |= ψ )> \/
+         <( {Vis e k}, {Pas e} |=L φ )> /\
+           exists (v: Y), <( {k v}, {Act e v} |= φ EU ψ )>) <->
+        <( {Vis e k}, {Pas e} |= φ EU ψ )>.
   Proof.
     intros; symmetry.
     rewrite (equiv_eu_en (b:=b)) at 1.

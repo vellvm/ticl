@@ -327,7 +327,7 @@ Section SyntacticEntailment.
 
   (** Soundness follows the derivation, including its prefix-guard evidence. *)
   Theorem soundness : forall X b (t: ctree E B X) w (p: ticl_at E X b),
-      syntails X b t w p -> entails X b p t w.
+      syntails X b t w p -> <( t, w |= p )>.
   Proof.
     intros X b t w p H; induction H.
     - rewrite sbisim_guard; eauto with ticl.
@@ -347,9 +347,9 @@ Section SyntacticEntailment.
     - cleft; eauto with ticl.
     - apply (au_vis_ask (b:=b) e k); auto; right; split; eauto with ticl.
     - apply (au_vis_rcv (b:=b) e k wit); right; split; eauto with ticl.
-    - eapply (u_bind_r (b:=b) Q_A) with (R:=R); eauto with ticl.
-    - eapply (u_iter_prefix Q_A Ri Rv); eauto with ticl.
-    - eapply (u_iter (b:=b) Q_A Ri Rv); eauto with ticl.
+    - eapply (au_bind_r (b:=b)) with (R:=R); eauto with ticl.
+    - eapply (au_iter_prefix Ri Rv); eauto with ticl.
+    - eapply (au_iter (b:=b) Ri Rv); eauto with ticl.
     - apply (eu_stuck (b:=b)); eauto with ticl.
     - apply (eu_ret (b:=b)); cleft; eauto with ticl.
     - apply (eu_ret (b:=b)); cright; eauto with ticl.
@@ -360,9 +360,9 @@ Section SyntacticEntailment.
     - cleft; eauto with ticl.
     - apply (eu_vis_ask (b:=b) e k); auto; right; split; eauto with ticl.
     - apply (eu_vis_rcv (b:=b) e k); right; split; eauto with ticl.
-    - eapply (u_bind_r (b:=b) Q_E) with (R:=R); eauto with ticl.
-    - eapply (u_iter_prefix Q_E Ri Rv); eauto with ticl.
-    - eapply (u_iter (b:=b) Q_E (fun i w => is_live w /\ Ri i w) Rv).
+    - eapply (eu_bind_r (b:=b)) with (R:=R); eauto with ticl.
+    - eapply (eu_iter_prefix Ri Rv); eauto with ticl.
+    - eapply (eu_iter (b:=b) (fun i w => is_live w /\ Ri i w) Rv).
       + assumption.
       + split; assumption.
       + intros s z [Hd Hi].
@@ -380,23 +380,23 @@ Section SyntacticEntailment.
     - apply (an_vis_rcv (b:=b) e k wit); split; eauto with ticl.
     - eapply (an_bind_l (b:=b)) with (R:=R); eauto with ticl.
     - eapply (ticl_bind_ret (b:=b)) with (R:=R); eauto with ticl.
-    - eapply (n_iter_prefix Q_A Ri Rv); eauto with ticl.
+    - eapply (an_iter_prefix Ri Rv); eauto with ticl.
     - apply (en_brS (b:=b) c k); split; eauto with ticl.
     - apply (en_step (b:=b)); split; eauto with ticl.
     - apply (en_vis_ask (b:=b) e k); auto; split; eauto with ticl.
     - apply (en_vis_rcv (b:=b) e k); split; eauto with ticl.
     - eapply (ticl_bind_ret (b:=b)) with (R:=R); eauto with ticl.
-    - eapply (n_iter_prefix Q_E Ri Rv); eauto with ticl.
-    - change <( {BrS c k}, w |=L AG φ )>; rewrite <- (ag_brS c k y); eauto with ticl.
-    - change <( {Step t}, w |=L AG φ )>; rewrite <- ag_step; eauto with ticl.
-    - change <( {Vis e k}, w |=L AG φ )>; rewrite <- ag_vis_ask by assumption; eauto with ticl.
-    - change <( {Vis e k}, {Pas e} |=L AG φ )>; rewrite <- (ag_vis_rcv e k wit); eauto with ticl.
+    - eapply (en_iter_prefix Ri Rv); eauto with ticl.
+    - rewrite <- (ag_brS c k y); eauto with ticl.
+    - rewrite <- ag_step; eauto with ticl.
+    - rewrite <- ag_vis_ask by assumption; eauto with ticl.
+    - rewrite <- (ag_vis_rcv e k wit); eauto with ticl.
     - eapply ag_bind_r with (R:=R); [apply impll_au_self | |]; eauto with ticl.
     - eapply ag_iter with (R:=R); [| apply impll_au_self |]; eauto with ticl.
-    - change <( {BrS c k}, w |=L EG φ )>; rewrite <- (eg_brS c k); eauto with ticl.
-    - change <( {Step t}, w |=L EG φ )>; rewrite <- eg_step; eauto with ticl.
-    - change <( {Vis e k}, w |=L EG φ )>; rewrite <- eg_vis_ask by assumption; eauto with ticl.
-    - change <( {Vis e k}, {Pas e} |=L EG φ )>; rewrite <- (eg_vis_rcv e k); eauto with ticl.
+    - rewrite <- (eg_brS c k); eauto with ticl.
+    - rewrite <- eg_step; eauto with ticl.
+    - rewrite <- eg_vis_ask by assumption; eauto with ticl.
+    - rewrite <- (eg_vis_rcv e k); eauto with ticl.
     - apply eg_bind_r with R; eauto with ticl.
     - apply eg_iter with R; eauto with ticl.
   Qed.
