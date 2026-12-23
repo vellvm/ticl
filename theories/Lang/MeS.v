@@ -275,25 +275,27 @@ Module ME.
     unfold instr_cprog; cbn; intros []; intros; eauto with ticl.
   Qed.
   
-  (** Invariance lemmas, uses [ag_state_iter] from [State.v] *)
-  Lemma ag_sprog_invariance{X}: forall (b: X -> SProg X) R m s (i:X) (φ : ticll (writerE SecObs)),
+  (** Invariance lemmas, uses [ag_state_iter] from [State.v]. Take [φ := ψ] for a
+      state formula ([impll_au_self]) and [φ := ⊤] for [ψ := AF χ] ([equiv_au_idem]). *)
+  Lemma ag_sprog_invariance{X}: forall (b: X -> SProg X) R m s (i:X) (φ ψ : ticll (writerE SecObs)),
       R i m s ->
+      (forall (t: ctreeW SecObs B (St * unit)) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
       (forall i m s,
           R i m s ->
-          <( {instr_sprog (SLoop i b) m}, {Observed s} |=L φ )> /\
+          <( {instr_sprog (SLoop i b) m}, {Observed s} |=L ψ )> /\
             <( {instr_sprog (b i) m}, {Observed s} |=R AX (φ AU ret {fun '(m', i') w' =>
               exists s', w' = Observed s' /\ R i' m' s' }) )>) ->
-      <( {instr_sprog (SLoop i b) m}, {Observed s} |=L AG φ )>.
+      <( {instr_sprog (SLoop i b) m}, {Observed s} |=L AG ψ )>.
   Proof.
     unfold instr_sprog; cbn.
     intros.
     eapply ag_state_iter with (φ:=φ)
       (R:=fun (i : X) (m : St) (w : WorldW SecObs) =>
             exists s, w = Observed s /\
-              entails (St * unit) false φ (interp_state h_secE (denote_sprog (SLoop i b)) m) (Observed s) /\ 
+              entails (St * unit) false ψ (interp_state h_secE (denote_sprog (SLoop i b)) m) (Observed s) /\
               entails (St * X) true
                 <( AX (φ AU ret {fun '(m', i') w' => exists s', w' = Observed s' /\ R i' m' s'}) )>
-                (interp_state h_secE (denote_sprog (b i)) m) (Observed s)); eauto with ticl; [apply impll_au_self |].
+                (interp_state h_secE (denote_sprog (b i)) m) (Observed s)); eauto with ticl.
     intros i' m' w' _ (s' & -> & Hb & HR); split; [exact Hb |].
     ticl_normalize.
     rewrite interp_state_bind.

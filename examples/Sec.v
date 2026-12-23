@@ -71,8 +71,8 @@ Module Sec.
   Proof.
     intros.    
     unfold sched. 
-    apply ag_sprog_invariance with
-      (R:=fun _ m o => o.(al) ⪯ o.(ml) /\ forall i, no_leak i m); eauto with ticl.
+    eapply ag_sprog_invariance with
+      (R:=fun _ m o => o.(al) ⪯ o.(ml) /\ forall i, no_leak i m); [| apply impll_au_self |]; eauto with ticl.
     unfold no_leak in *.
     intros i m' s' (Hobs & Hm0).
     split;[safe_now|].
