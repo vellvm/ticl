@@ -24,7 +24,7 @@ Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
   (** A stuck tree satisfies [φ EU ψ] if and only if it satisfies [ψ]. *)
-  Lemma eu_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl_at E X b),
+  Lemma eu_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Stuck: ctree E B X}, w |= φ EU ψ )> <->
       <( {Stuck: ctree E B X}, w |= ψ )>.
   Proof.
@@ -36,7 +36,7 @@ Section BasicLemmas.
   Qed.
 
   (** A return tree satisfies [φ EU ψ] if and only if it satisfies [ψ] or [φ EN ψ]. *)
-  Lemma eu_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl_at E X b),
+  Lemma eu_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Ret r: ctree E B X}, w |= ψ \/ φ EN ψ )> <->
       <( {Ret r: ctree E B X}, w |= φ EU ψ )>.
   Proof.
@@ -50,7 +50,7 @@ Section BasicLemmas.
   (** A hidden branch satisfies [φ EU ψ] if it satisfies [φ] and some
       successor of some branch satisfies [φ EU ψ]. *)
   Lemma eu_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Br c k}, w |=L φ )> ->
       (exists (y: Y) t' w', |k y, w| ↦ |t', w'| /\
         <( t', w' |= φ EU ψ )>) ->
@@ -63,7 +63,7 @@ Section BasicLemmas.
   (** A visible choice satisfies [φ EU ψ] if and only if it satisfies [ψ]
       or it satisfies [φ] and some branch satisfies [φ EU ψ]. *)
   Lemma eu_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       (<( {BrS c k}, w |= ψ )> \/
          <( {BrS c k}, w |=L φ )> /\
            exists (y: Y), <( {k y}, w |= φ EU ψ )>) <->
@@ -77,7 +77,7 @@ Section BasicLemmas.
   (** A visible step satisfies [φ EU ψ] if and only if it satisfies [ψ]
       or it satisfies [φ] and its continuation satisfies [φ EU ψ]. *)
   Lemma eu_step: forall {b: bool} (t: ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       (<( {Step t}, w |= ψ )> \/
          <( {Step t}, w |=L φ )> /\ <( t, w |= φ EU ψ )>) <->
         <( {Step t}, w |= φ EU ψ )>.
@@ -90,7 +90,7 @@ Section BasicLemmas.
   (** A visible event in an active world satisfies [φ EU ψ] if and only if it
       satisfies [ψ] or it satisfies [φ] and, having asked, satisfies [φ EU ψ]. *)
   Lemma eu_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       (<( {Vis e k}, w |= ψ )> \/
          <( {Vis e k}, w |=L φ )> /\
@@ -105,7 +105,7 @@ Section BasicLemmas.
   (** A visible event that asked satisfies [φ EU ψ] if and only if it satisfies [ψ]
       or it satisfies [φ] and some answer satisfies [φ EU ψ]. *)
   Lemma eu_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (φ: ticll E) (ψ: ticl_at E X b),
+      (φ: ticll E) (ψ: ticl E (opt X b)),
       (<( {Vis e k}, {Pas e} |= ψ )> \/
          <( {Vis e k}, {Pas e} |=L φ )> /\
            exists (v: Y), <( {k v}, {Act e v} |= φ EU ψ )>) <->

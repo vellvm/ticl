@@ -70,7 +70,7 @@ Section StateLemmas.
   (** Ret lemma for [interp_state] and prefix [AU] *)
 
   (** An indexed endpoint establishes [AU] at an interpreted return. *)
-  Theorem au_state_ret{X} {b : bool}: forall (x: X) (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) w,
+  Theorem au_state_ret{X} {b : bool}: forall (x: X) (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) w,
       <( {Ret (σ, x): ctreeW W B (Σ * X)}, w |= ψ )> ->
       <( {interp_state h (Ret x: ctree E B X) σ}, w |= φ AU ψ )>.
   Proof.
@@ -83,7 +83,7 @@ Section StateLemmas.
   
   Theorem ticl_state_bind_ret {X Y} {b : bool}
     (t : ctree E B Y) (k : Y -> ctree E B X) w
-    (p : ticl_at (writerE W) (Σ * X) b)
+    (p : ticl (writerE W) (opt (Σ * X) b))
     (R : Y -> Σ -> WorldW W -> Prop) :
     <( {interp_state h t σ}, w |=R ret {fun '(s,y) => R y s} )> ->
     (forall y s w', R y s w' ->
@@ -98,7 +98,7 @@ Section StateLemmas.
 
   Theorem ticl_state_bind_ret_eq {X Y} {b : bool}
     (t : ctree E B Y) (k : Y -> ctree E B X) w
-    (p : ticl_at (writerE W) (Σ * X) b) r σ' w' :
+    (p : ticl (writerE W) (opt (Σ * X) b)) r σ' w' :
     <( {interp_state h t σ}, w |=R ret= {(σ',r)} w' )> ->
     <( {interp_state h (k r) σ'}, w' |= p )> ->
     <( {interp_state h (CTree.bind t k) σ}, w |= p )>.
@@ -111,7 +111,7 @@ Section StateLemmas.
   Qed.
 
   (** Bind lemma for [interp_state] and suffix [AN] *)
-  Theorem an_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) R,
+  Theorem an_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) R,
       <( {interp_state h t σ}, w |=R ret {fun '(σ, x) => R x σ} )> ->
       (forall x σ w, R x σ w -> <( {interp_state h (k x) σ}, w |= φ AN ψ )>) ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AN ψ )>.
@@ -120,7 +120,7 @@ Section StateLemmas.
   Qed.
 
   (** Bind lemma for [interp_state] and prefix [AN] *)
-  Theorem an_state_bind_l{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) R,
+  Theorem an_state_bind_l{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) R,
       <( {interp_state h t σ}, w |=R φ AN ret {fun '(σ, x) => R x σ} )> ->
       (forall x σ w, R x σ w -> <( {interp_state h (k x) σ}, w |= ψ )>) ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AN ψ )>.
@@ -132,7 +132,7 @@ Section StateLemmas.
   Qed.
   
   (** Convenience bind lemma for [interp_state] and suffix [AN], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem an_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) r σ',
+  Theorem an_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) r σ',
       <( {interp_state h t σ}, w |=R ret= {(σ', r)} w' )> ->
       <( {interp_state h (k r) σ'}, w' |= φ AN ψ )> ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AN ψ )>.
@@ -141,7 +141,7 @@ Section StateLemmas.
   Qed.
 
   (** Convenience bind lemma for [interp_state] and prefix [AN], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem an_state_bind_l_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) r σ',
+  Theorem an_state_bind_l_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) r σ',
       <( {interp_state h t σ}, w |=R φ AN ret= {(σ', r)} w' )> ->
       <( {interp_state h (k r) σ'}, w' |= ψ )> ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AN ψ )>.
@@ -158,7 +158,7 @@ Section StateLemmas.
   (** Convenience bind lemma for [interp_state] and suffix [EN], does not require the [R] postcondition if [t] is deterministic. *)
 
   (** Bind lemma for [interp_state] and prefix [EN] *)
-  Theorem en_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) R,
+  Theorem en_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) R,
       <( {interp_state h t σ}, w |=R ret {fun '(σ, r) => R r σ} )> ->
       (forall x σ w, R x σ w -> <( {interp_state h (k x) σ}, w |= φ EN ψ )>) ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ EN ψ )>.
@@ -167,7 +167,7 @@ Section StateLemmas.
   Qed.
 
   (** Convenience bind lemma for [interp_state] and suffix [EN], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem en_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' r σ' (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b),
+  Theorem en_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w w' r σ' (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)),
       <( {interp_state h t σ}, w |=R ret= {(σ', r)} w' )> ->
       <( {interp_state h (k r) σ'}, w' |= φ EN ψ )> ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ EN ψ )>.
@@ -176,7 +176,7 @@ Section StateLemmas.
   Qed.
 
   (** Visible branch iff lemma for [interp_state] and suffix [AN] *)
-  Lemma an_state_brS{X} {b : bool}: forall {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) σ w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b),
+  Lemma an_state_brS{X} {b : bool}: forall {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) σ w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)),
       <( {interp_state h (BrS c k) σ}, w |= φ AN ψ )> <->
         <( {interp_state h (BrS c k) σ}, w |=L φ )>
         /\ (forall (y: Y), <( {interp_state h (k y) σ}, w |= ψ )>).
@@ -188,7 +188,7 @@ Section StateLemmas.
 
   (** Hidden branch lemma for [interp_state] and suffix [AN]: all successors of all
       interpreted branches satisfy [ψ], and at least one branch can step. *)
-  Lemma an_state_br{X} {b : bool}: forall {Y} (c: B Y) (k: Y -> ctree E B X) σ w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b),
+  Lemma an_state_br{X} {b : bool}: forall {Y} (c: B Y) (k: Y -> ctree E B X) σ w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)),
       <( {interp_state h (Br c k) σ}, w |=L φ )> ->
       (exists y, can_step (interp_state h (k y) σ) w) ->
       (forall y t' w', |interp_state h (k y) σ, w| ↦ |t', w'| -> <( t', w' |= ψ )>) ->
@@ -208,7 +208,7 @@ Section StateLemmas.
   (** Convenience bind lemma for [interp_state] and prefix [AU], does not require the [R] postcondition if [t] is deterministic. *)
   
   (** Bind lemma for [interp_state] and suffix [AU] *)
-  Theorem au_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) R,
+  Theorem au_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) R,
       <( {interp_state h t σ}, w |=R φ AU ret {fun '(σ, r) => R r σ} )> ->
       (forall x σ w, R x σ w -> <( {interp_state h (k x) σ}, w |= φ AU ψ )>) ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AU ψ )>.
@@ -220,7 +220,7 @@ Section StateLemmas.
   Qed.
 
   (** Convenience bind lemma for [interp_state] and suffix [AU], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem au_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) x' σ' w',
+  Theorem au_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) x' σ' w',
       <( {interp_state h t σ}, w |=R φ AU ret= {(σ', x')} w' )> ->
       <( {interp_state h (k x') σ'}, w' |= φ AU ψ )> ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ AU ψ )>.
@@ -235,7 +235,7 @@ Section StateLemmas.
   (** Convenience bind lemma for [interp_state] and suffix [EU], does not require the [R] postcondition if [t] is deterministic. *)
   
   (** Bind lemma for [interp_state] and prefix [EU] *)
-  Theorem eu_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) R,
+  Theorem eu_state_bind_r{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) R,
       <( {interp_state h t σ}, w |=R φ EU ret {fun '(σ, r) => R r σ} )> ->
       (forall r σ w, R r σ w -> <( {interp_state h (k r) σ}, w |= φ EU ψ )>) ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ EU ψ )>.
@@ -247,7 +247,7 @@ Section StateLemmas.
   Qed.
 
   (** Convenience bind lemma for [interp_state] and prefix [EU], does not require the [R] postcondition if [t] is deterministic. *)
-  Theorem eu_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b) x' σ' w',
+  Theorem eu_state_bind_r_eq{X Y} {b : bool}: forall (t: ctree E B Y) (k: Y -> ctree E B X) w (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)) x' σ' w',
       <( {interp_state h t σ}, w |=R φ EU ret= {(σ', x')} w' )> ->
       <( {interp_state h (k x') σ'}, w' |= φ EU ψ )> ->
       <( {interp_state h (x <- t ;; k x) σ}, w |= φ EU ψ )>.
@@ -414,7 +414,7 @@ Section StateLemmas.
   Local Theorem u_state_iter_ghost {X I G b} (q : ticlq)
     (Ri : G -> I -> Σ -> WorldW W -> Prop) (ltG : relation G)
     (k : I -> ctree E B (I + X)) (φ : ticllW W)
-    (ψ : ticl_at (writerE W) (Σ * X) b) :
+    (ψ : ticl (writerE W) (opt (Σ * X) b)) :
     well_founded ltG ->
     (forall g i sigma w, is_live w -> Ri g i sigma w ->
       <( {interp_state h (k i) sigma}, w |=R
@@ -558,7 +558,7 @@ Section StateLemmas.
     (Ri : I -> Σ -> WorldW W -> Prop)
     (Rv : relation (I * Σ * WorldW W)) (i : I) w
     (k : I -> ctree E B (I + X)) (φ : ticllW W)
-    (ψ : ticl_at (writerE W) (Σ * X) b) :
+    (ψ : ticl (writerE W) (opt (Σ * X) b)) :
     well_founded Rv -> is_live w -> Ri i σ w ->
     (forall i s w, is_live w -> Ri i s w ->
       <( {interp_state h (k i) s}, w |=R
@@ -589,7 +589,7 @@ Section StateLemmas.
 
   (** Lift the iter lemma [u_iter] to state events. *)
   Theorem au_state_iter{X I} {b : bool} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w
-    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
+    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl (writerE W) (opt (Σ * X) b)):
     well_founded Rv ->
     is_live w ->
     Ri i σ w ->    
@@ -609,7 +609,7 @@ Section StateLemmas.
 
   (** Lift the iter lemma [u_iter_next] to state events. 
       Intuitively this lemma unfolds one loop iteration [k i] *)
-  Theorem au_state_iter_next{X I} {b : bool} R (i: I) w (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b):
+  Theorem au_state_iter_next{X I} {b : bool} R (i: I) w (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)):
     <( {interp_state h (k i) σ}, w |=R φ AU ret {fun '(σ, lr) w => exists i, lr = inl i /\ is_live w /\ R i σ w} )> ->
     (forall (i: I) σ w, R i σ w -> is_live w -> <( {interp_state h (iter k i) σ}, w |= φ AU ψ )>) ->
     <( {interp_state h (iter k i) σ}, w |= φ AU ψ )>.
@@ -623,7 +623,7 @@ Section StateLemmas.
   Qed.
 
   (** Convenience lemma for [au_state_iter_next], does not require the [R] postcondition if [k i] is deterministic. *)
-  Theorem au_state_iter_next_eq{X I} {b : bool} (i i': I) w w' σ' (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl_at (writerE W) (Σ * X) b):
+  Theorem au_state_iter_next_eq{X I} {b : bool} (i i': I) w w' σ' (k: I -> ctree E B (I + X)) (φ : ticllW W) (ψ : ticl (writerE W) (opt (Σ * X) b)):
     <( {interp_state h (k i) σ}, w |=R φ AU ret= {(σ', inl i')} w' )> ->
     is_live w' ->
     <( {interp_state h (iter k i') σ'}, w' |= φ AU ψ )> ->
@@ -661,7 +661,7 @@ Section StateLemmas.
 
   (** Lift the iter lemma [u_iter] to state events. *)
   Theorem eu_state_iter{X I} {b : bool} Ri (Rv: relation (I * Σ * WorldW W)) (i: I) w 
-    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
+    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl (writerE W) (opt (Σ * X) b)):
     well_founded Rv ->
     is_live w ->
     Ri i σ w ->    
@@ -882,7 +882,7 @@ Section StateLemmas.
   Theorem u_state_iter_nat {X I} {b : bool} (q : ticlq)
     (Ri : I -> Σ -> WorldW W -> Prop) (f : I -> Σ -> WorldW W -> nat)
     (i : I) w (k : I -> ctree E B (I + X)) (φ : ticllW W)
-    (ψ : ticl_at (writerE W) (Σ * X) b) :
+    (ψ : ticl (writerE W) (opt (Σ * X) b)) :
     is_live w -> Ri i σ w ->
     (forall i s w, is_live w -> Ri i s w ->
       <( {interp_state h (k i) s}, w |=R
@@ -901,7 +901,7 @@ Section StateLemmas.
 
   (** Lift the iter lemma [u_iter_nat] to state events with ranking function [f]. *)
   Theorem au_state_iter_nat{X I} {b : bool} Ri (f: I -> Σ -> WorldW W -> nat) (i: I) w
-    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
+    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl (writerE W) (opt (Σ * X) b)):
     is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
@@ -942,7 +942,7 @@ Section StateLemmas.
 
   (** Lift return-based existential iteration to state events with ranking function [f]. *)
   Theorem eu_state_iter_nat{X I} {b : bool} Ri (f: I -> Σ -> WorldW W -> nat)(i: I) w
-    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl_at (writerE W) (Σ * X) b):
+    (k: I -> ctree E B (I + X)) (φ: ticllW W) (ψ: ticl (writerE W) (opt (Σ * X) b)):
     is_live w ->
     Ri i σ w ->    
     (forall (i: I) σ w,
@@ -994,7 +994,7 @@ Section StateELemmas.
   (** [put] commands terminate in two steps, first the [log] event is executed and then the [Ret] is executed. *)
 
   (** After the [log] step (ask, then receive), the returned state satisfies the indexed endpoint. *)
-  Lemma au_put {b : bool}: forall (s': S) (w: WorldW S) (φ : ticllW S) (ψ : ticl_at (writerE S) (S * unit) b),
+  Lemma au_put {b : bool}: forall (s': S) (w: WorldW S) (φ : ticllW S) (ψ : ticl (writerE S) (opt (S * unit) b)),
       is_active w ->
       <( {log s': ctreeW S B unit}, w |=L φ )> ->
       <( {log s': ctreeW S B unit}, {Wait s'} |=L φ )> ->

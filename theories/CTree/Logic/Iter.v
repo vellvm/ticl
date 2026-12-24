@@ -41,7 +41,7 @@ Section IterLemmas.
       reach a bisimilar family member at a strictly smaller configuration. *)
   Lemma au_family_wf {X I b} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (Rv: relation (I * World E))
-    (phi: ticll E) (psi: ticl_at E X b) :
+    (phi: ticll E) (psi: ticl E (opt X b)) :
     (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
       auc ⟦phi⟧L
@@ -65,7 +65,7 @@ Section IterLemmas.
 
   Lemma eu_family_wf {X I b} (T Body: I -> ctree E B X)
     (Inv: I -> World E -> Prop) (Rv: relation (I * World E))
-    (phi: ticll E) (psi: ticl_at E X b) :
+    (phi: ticll E) (psi: ticl E (opt X b)) :
     (forall i, T i ≃ Body i) -> well_founded Rv ->
     (forall i w, Inv i w ->
       euc ⟦phi⟧L
@@ -196,7 +196,7 @@ Section IterLemmas.
   Lemma u_iterS_wf {X I b} (q: ticlq)
     (Ri: I -> World E -> Prop) (Rv: relation (I * World E))
     (body: I -> ctree E B (I + X))
-    (phi: ticll E) (psi: ticl_at E X b) :
+    (phi: ticll E) (psi: ticl E (opt X b)) :
     well_founded Rv ->
     (forall i w, Ri i w -> forall cont: I -> ctree E B X,
       (forall j z, Ri j z -> Rv (j,z) (i,w) ->
@@ -220,7 +220,7 @@ Section IterLemmas.
   Lemma au_iterS_wf {X I b}
     (Ri: I -> World E -> Prop) (Rv: relation (I * World E))
     (body: I -> ctree E B (I + X))
-    (phi: ticll E) (psi: ticl_at E X b) :
+    (phi: ticll E) (psi: ticl E (opt X b)) :
     well_founded Rv ->
     (forall i w, Ri i w -> forall cont: I -> ctree E B X,
       (forall j z, Ri j z -> Rv (j,z) (i,w) ->
@@ -234,7 +234,7 @@ Section IterLemmas.
   Lemma eu_iterS_wf {X I b}
     (Ri: I -> World E -> Prop) (Rv: relation (I * World E))
     (body: I -> ctree E B (I + X))
-    (phi: ticll E) (psi: ticl_at E X b) :
+    (phi: ticll E) (psi: ticl E (opt X b)) :
     well_founded Rv ->
     (forall i w, Ri i w -> forall cont: I -> ctree E B X,
       (forall j z, Ri j z -> Rv (j,z) (i,w) ->
@@ -305,7 +305,7 @@ Section IterLemmas.
 
   (** One unfolding of an until proof whose body returns a continuing state. *)
   Lemma u_iter_next{X I b} (q: ticlq) R (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     <( {k i}, w |=R
       {Cu q phi <( ret {fun lr w => exists i', lr = inl i' /\ R i' w} )>} )> ->
     (forall i w, R i w -> <( {iter k i}, w |= {Cu q phi psi} )>) ->
@@ -323,7 +323,7 @@ Section IterLemmas.
 
   (** [u_iter_next] at [AU]. *)
   Lemma au_iter_next{X I b} R (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     <( {k i}, w |=R
       phi AU ret {fun lr w => exists i', lr = inl i' /\ R i' w} )> ->
     (forall i w, R i w -> <( {iter k i}, w |= phi AU psi )>) ->
@@ -332,7 +332,7 @@ Section IterLemmas.
 
   (** [u_iter_next] at [EU]. *)
   Lemma eu_iter_next{X I b} R (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     <( {k i}, w |=R
       phi EU ret {fun lr w => exists i', lr = inl i' /\ R i' w} )> ->
     (forall i w, R i w -> <( {iter k i}, w |= phi EU psi )>) ->
@@ -342,7 +342,7 @@ Section IterLemmas.
   (** Split liveness between an established region and a decreasing continuation. *)
   Lemma u_iter_split{X I b} (q: ticlq) R Ri
       (Rv: relation (I * World E)) (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     is_live w ->
     R i w ->
@@ -379,7 +379,7 @@ Section IterLemmas.
   (** [u_iter_split] at [AU]. *)
   Lemma au_iter_split{X I b} R Ri
       (Rv: relation (I * World E)) (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     is_live w ->
     R i w ->
@@ -398,7 +398,7 @@ Section IterLemmas.
   (** [u_iter_split] at [EU]. *)
   Lemma eu_iter_split{X I b} R Ri
       (Rv: relation (I * World E)) (i: I) w
-      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl_at E X b):
+      (k: I -> ctree E B (I + X)) (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     is_live w ->
     R i w ->
@@ -545,7 +545,7 @@ Section IterLemmas.
       returns establish the indexed target at the output tree's result type. *)
   Lemma u_iter{X I b} (q: ticlq) Inv (Rv: relation (I * World E))
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     Inv i w ->
     (forall s w, Inv s w ->
@@ -583,7 +583,7 @@ Section IterLemmas.
   (** [u_iter] at [AU]. *)
   Lemma au_iter{X I b} Inv (Rv: relation (I * World E))
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     Inv i w ->
     (forall s w, Inv s w ->
@@ -598,7 +598,7 @@ Section IterLemmas.
   (** [u_iter] at [EU]. *)
   Lemma eu_iter{X I b} Inv (Rv: relation (I * World E))
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     well_founded Rv ->
     Inv i w ->
     (forall s w, Inv s w ->
@@ -613,7 +613,7 @@ Section IterLemmas.
   (** Natural-valued ranks for the return-driven algorithm. *)
   Lemma u_iter_nat{X I b} (q: ticlq) Inv (f: I -> World E -> nat)
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     Inv i w ->
     (forall s w, Inv s w ->
       <( {k s}, w |=R {Cu q phi <( ret {fun lr w' =>
@@ -633,7 +633,7 @@ Section IterLemmas.
   (** [u_iter_nat] at [AU]. *)
   Lemma au_iter_nat{X I b} Inv (f: I -> World E -> nat)
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     Inv i w ->
     (forall s w, Inv s w ->
       <( {k s}, w |=R phi AU ret {fun lr w' =>
@@ -647,7 +647,7 @@ Section IterLemmas.
   (** [u_iter_nat] at [EU]. *)
   Lemma eu_iter_nat{X I b} Inv (f: I -> World E -> nat)
       (i: I) w (k: I -> ctree E B (I + X))
-      (phi: ticll E) (psi: ticl_at E X b):
+      (phi: ticll E) (psi: ticl E (opt X b)):
     Inv i w ->
     (forall s w, Inv s w ->
       <( {k s}, w |=R phi EU ret {fun lr w' =>
@@ -775,4 +775,56 @@ Section IterLemmas.
           eapply ticl_is_live, ticl_eu, Heu.
   Qed.
 
+
+  (** A family whose members run a segment that returns the next member. The
+      analogue of [ag_iter] for trees that are not literally an [iter]. *)
+  Lemma ag_family_bind {X I} (T: I -> ctree E B X) (seg: I -> ctree E B I)
+    (R: I -> World E -> Prop) (φ ψ: ticll E) :
+    (forall i w, R i w -> T i ≃ (seg i >>= T)) ->
+    (forall (t: ctree E B X) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
+    (forall i w, R i w ->
+      <( {T i}, w |=L ψ )> /\
+      <( {seg i}, w |=R AX (φ AU ret {fun (j: I) (w': World E) => R j w'}) )>) ->
+    forall i w, R i w -> <( {T i}, w |=L AG ψ )>.
+  Proof.
+    intros Hshape Habs H i w HR.
+    generalize dependent i.
+    generalize dependent w.
+    coinduction RR CIH; intros.
+    rewrite (Hshape i w HR).
+    pose proof (H _ _ HR) as (Hψ & H').
+    rewrite (Hshape i w HR) in Hψ.
+    cdestruct H'.
+    split2.
+    - apply Hψ.
+    - destruct Hs as (k' & wk & TR).
+      apply can_step_bind_l with k' wk; auto with ticl.
+      specialize (H' _ _ TR).
+      now apply ticl_is_live in H'.
+    - intros t' w' TR.
+      apply ktrans_bind_inv in TR as
+          [(t0' & TR0 & Hd_ & Heq) | (x' & w0 & TRt0 & Hd & TRk)].
+      + rewrite Heq; clear Heq t'.
+        specialize (H' _ _ TR0); apply ticl_au in H'; clear TR0 Hd_.
+        induction H' as [u z Hr | u z Hstep IH].
+        * apply ret_same_step in Hr as (j & HR' & Hss).
+          eapply (agc_chain_same_step _ (entails_same_step false ψ) RR);
+            [apply same_step_sym, Hss |].
+          apply CIH; auto with ticl.
+        * pose proof Hstep as (Hpu & Hsu & Hnext); destruct IH as (_ & _ & IH).
+          apply (b_chain RR); split3.
+          -- apply Habs; apply (au_bind_r (b:=false)) with
+               (R:=fun (j: I) (w0: World E) => R j w0);
+               [apply ticl_au; now apply StepA |].
+             intros j z' HR'.
+             apply ticl_au, MatchA; now apply H.
+          -- destruct Hsu as (u' & z' & TR); apply can_step_bind_l with u' z'; [exact TR |].
+             eapply ticl_is_live, ticl_au, Hnext, TR.
+          -- intros v y TR; apply ktrans_bind_inv in TR as
+                 [(u' & TR & Hd' & Heq) | (x & wr & TR & Hd' & TRk)].
+             ++ rewrite Heq; apply IH, TR.
+             ++ specialize (Hnext _ _ TR); apply ticl_au, ticl_is_live in Hnext; inv Hd'; inv Hnext.
+      + specialize (H' _ _ TRt0) as HAN.
+        apply (au_stuck (b:=true)) in HAN; cdestruct HAN; exfalso; eapply can_step_stuck; eauto.
+  Qed.
 End IterLemmas.

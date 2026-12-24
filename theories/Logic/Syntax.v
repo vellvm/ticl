@@ -32,12 +32,15 @@ Arguments COr {E i} p r.
 
 Notation ticll E := (ticl E None).
 Notation ticlr E X := (ticl E (Some (X : Type))).
-Notation ticl_at E X suffix :=
-  (ticl E (if (suffix : bool) then Some (X : Type) else None)).
+(** The index of a formula over trees returning [X]: [opt X true] for a suffix
+    formula, [opt X false] for a prefix one.  Statements generic in [b] hold for
+    both, with the suffix index tied to the trees' result type. *)
+Definition opt (X : Type) (b : bool) : option Type :=
+  if b then Some X else None.
 
 Section IndexedInduction.
   Context {E : Type -> Type} {X : Type}.
-  Variable P : forall b, ticl_at E X b -> Prop.
+  Variable P : forall b, ticl E (opt X b) -> Prop.
   Variable Hnow : forall p, P false (CNow p).
   Variable Hret : forall p, P true (CRet p).
   Variable Hu : forall b q p, P false p -> forall r, P b r -> P b (Cu q p r).
@@ -46,14 +49,14 @@ Section IndexedInduction.
   Variable Hand : forall b p, P b p -> forall r, P b r -> P b (CAnd p r).
   Variable Hor : forall b p, P b p -> forall r, P b r -> P b (COr p r).
 
-  Equations ticl_at_ind (b : bool) (p : ticl_at E X b) : P b p :=
-  ticl_at_ind false (CNow p) := Hnow p;
-  ticl_at_ind true (CRet p) := Hret p;
-  ticl_at_ind b (Cu q p r) := Hu b q p (ticl_at_ind false p) r (ticl_at_ind b r);
-  ticl_at_ind b (Cx q p r) := Hx b q p (ticl_at_ind false p) r (ticl_at_ind b r);
-  ticl_at_ind false (Cg q p) := Hg q p (ticl_at_ind false p);
-  ticl_at_ind b (CAnd p r) := Hand b p (ticl_at_ind b p) r (ticl_at_ind b r);
-  ticl_at_ind b (COr p r) := Hor b p (ticl_at_ind b p) r (ticl_at_ind b r).
+  Equations ticl_opt_ind (b : bool) (p : ticl E (opt X b)) : P b p :=
+  ticl_opt_ind false (CNow p) := Hnow p;
+  ticl_opt_ind true (CRet p) := Hret p;
+  ticl_opt_ind b (Cu q p r) := Hu b q p (ticl_opt_ind false p) r (ticl_opt_ind b r);
+  ticl_opt_ind b (Cx q p r) := Hx b q p (ticl_opt_ind false p) r (ticl_opt_ind b r);
+  ticl_opt_ind false (Cg q p) := Hg q p (ticl_opt_ind false p);
+  ticl_opt_ind b (CAnd p r) := Hand b p (ticl_opt_ind b p) r (ticl_opt_ind b r);
+  ticl_opt_ind b (COr p r) := Hor b p (ticl_opt_ind b p) r (ticl_opt_ind b r).
 End IndexedInduction.
 
 Section PrefixInduction.
@@ -89,8 +92,8 @@ map_ret f (COr p r) := COr (map_ret f p) (map_ret f r).
 Equations map_atoms {E : Type -> Type} {X : Type}
   (now_map : (World E -> Prop) -> World E -> Prop)
   (ret_map : (X -> World E -> Prop) -> X -> World E -> Prop)
-  (b : bool) (p : ticl E (if b then Some X else None))
-  : ticl E (if b then Some X else None) :=
+  (b : bool) (p : ticl E (opt X b))
+  : ticl E (opt X b) :=
 map_atoms now_map ret_map false (CNow P) := CNow (now_map P);
 map_atoms now_map ret_map true (CRet P) := CRet (ret_map P);
 map_atoms now_map ret_map b (Cu q p r) :=

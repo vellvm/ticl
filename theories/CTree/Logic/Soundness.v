@@ -36,8 +36,8 @@ Section SyntacticEntailment.
 
   Unset Implicit Arguments.
   Inductive syntails : forall (X: Type) (b: bool),
-      ctree E B X -> World E -> ticl_at E X b -> Prop :=
-  | SynGuard: forall {X b} w (φ: ticl_at E X b) t,
+      ctree E B X -> World E -> ticl E (opt X b) -> Prop :=
+  | SynGuard: forall {X b} w (φ: ticl E (opt X b)) t,
       syntails X b t w φ ->
       syntails X b (Guard t) w φ
   | SynNow: forall {X} w φ t,
@@ -48,55 +48,55 @@ Section SyntacticEntailment.
       R x w ->
       is_live w ->
       syntails X true (Ret x) w <( ret R )>
-  | SynAnd: forall {X b} t w (φ ψ: ticl_at E X b),
+  | SynAnd: forall {X b} t w (φ ψ: ticl E (opt X b)),
       syntails X b t w φ ->
       syntails X b t w ψ ->
       syntails X b t w <( φ /\ ψ )>
-  | SynOrL: forall {X b} t w (φ ψ: ticl_at E X b),
+  | SynOrL: forall {X b} t w (φ ψ: ticl E (opt X b)),
       syntails X b t w φ ->
       syntails X b t w <( φ \/ ψ )>
-  | SynOrR: forall {X b} t w (φ ψ: ticl_at E X b),
+  | SynOrR: forall {X b} t w (φ ψ: ticl E (opt X b)),
       syntails X b t w ψ ->
       syntails X b t w <( φ \/ ψ )>
   | SynBindL: forall {X} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) φ w,
       syntails Y false t w φ ->
       syntails X false (x <- t ;; k x) w φ
-  | SynAuStuck: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuStuck: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b Stuck w ψ ->
       syntails X b Stuck w <( φ AU ψ )>
-  | SynAuRetL: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b) r,
+  | SynAuRetL: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)) r,
       syntails X b (Ret r) w ψ ->
       syntails X b (Ret r) w <( φ AU ψ )>
-  | SynAuRetR: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b) r,
+  | SynAuRetR: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)) r,
       syntails X b (Ret r) w <( φ AN ψ )> ->
       syntails X b (Ret r) w <( φ AU ψ )>
-  | SynAuBrSR: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuBrSR: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (BrS c k) w ψ ->
       syntails X b (BrS c k) w <( φ AU ψ )>
-  | SynAuBrSL: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuBrSL: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (BrS c k) w φ ->
       (forall (y: Y), syntails X b (k y) w <( φ AU ψ )>) ->
       syntails X b (BrS c k) w <( φ AU ψ )>
-  | SynAuStepR: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuStepR: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (Step t) w ψ ->
       syntails X b (Step t) w <( φ AU ψ )>
-  | SynAuStepL: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuStepL: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Step t) w φ ->
       syntails X b t w <( φ AU ψ )> ->
       syntails X b (Step t) w <( φ AU ψ )>
-  | SynAuVisR: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuVisR: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (Vis e k) w ψ ->
       syntails X b (Vis e k) w <( φ AU ψ )>
-  | SynAuVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       syntails X false (Vis e k) w φ ->
       syntails X b (Vis e k) (Pas e) <( φ AU ψ )> ->
       syntails X b (Vis e k) w <( φ AU ψ )>
-  | SynAuVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (wit: Y) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (wit: Y) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Vis e k) (Pas e) φ ->
       (forall (v: Y), syntails X b (k v) (Act e v) <( φ AU ψ )>) ->
       syntails X b (Vis e k) (Pas e) <( φ AU ψ )>
-  | SynAuBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b) w R,
+  | SynAuBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)) w R,
       entails Y true (Cu Q_A φ (CRet R)) t w ->
       (forall r w', R r w' -> syntails X b (k r) w' <( φ AU ψ )>) ->
       syntails X b (x <- t ;; k x) w <( φ AU ψ )>
@@ -115,7 +115,7 @@ Section SyntacticEntailment.
                                  /\ Ri i' w'
                                  /\ Rv (i', w') (i, w)} )> (k i) (w)) ->
       syntails X false (iter k i) w <( φ AU ψ )>
-  | SynAuIter: forall {X b} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAuIter: forall {X b} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E) (ψ: ticl E (opt X b)),
       well_founded Rv ->
       Ri i w ->
       (forall (i: I) w,
@@ -127,42 +127,42 @@ Section SyntacticEntailment.
                          | inr r => entails X b ψ (Ret r : ctree E B X) w'
                          end} )> (k i) (w)) ->
       syntails X b (iter k i) w <( φ AU ψ )>
-  | SynEuStuck: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuStuck: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b Stuck w ψ ->
       syntails X b Stuck w <( φ EU ψ )>
-  | SynEuRetL: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b) r,
+  | SynEuRetL: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)) r,
       syntails X b (Ret r) w ψ ->
       syntails X b (Ret r) w <( φ EU ψ )>
-  | SynEuRetR: forall {X b} w (φ: ticll E) (ψ: ticl_at E X b) r,
+  | SynEuRetR: forall {X b} w (φ: ticll E) (ψ: ticl E (opt X b)) r,
       syntails X b (Ret r) w <( φ EN ψ )> ->
       syntails X b (Ret r) w <( φ EU ψ )>
-  | SynEuBrSR: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuBrSR: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (BrS c k) w ψ ->
       syntails X b (BrS c k) w <( φ EU ψ )>
-  | SynEuBrSL: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuBrSL: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (BrS c k) w φ ->
       (exists (y: Y), entails X b <( φ EU ψ )> (k y) (w)) ->
       syntails X b (BrS c k) w <( φ EU ψ )>
-  | SynEuStepR: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuStepR: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (Step t) w ψ ->
       syntails X b (Step t) w <( φ EU ψ )>
-  | SynEuStepL: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuStepL: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Step t) w φ ->
       syntails X b t w <( φ EU ψ )> ->
       syntails X b (Step t) w <( φ EU ψ )>
-  | SynEuVisR: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuVisR: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X b (Vis e k) w ψ ->
       syntails X b (Vis e k) w <( φ EU ψ )>
-  | SynEuVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       syntails X false (Vis e k) w φ ->
       syntails X b (Vis e k) (Pas e) <( φ EU ψ )> ->
       syntails X b (Vis e k) w <( φ EU ψ )>
-  | SynEuVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Vis e k) (Pas e) φ ->
       (exists (v: Y), entails X b <( φ EU ψ )> (k v) (Act e v)) ->
       syntails X b (Vis e k) (Pas e) <( φ EU ψ )>
-  | SynEuBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b) w R,
+  | SynEuBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)) w R,
       entails Y true (Cu Q_E φ (CRet R)) t w ->
       (forall r w', R r w' -> syntails X b (k r) w' <( φ EU ψ )>) ->
       syntails X b (x <- t ;; k x) w <( φ EU ψ )>
@@ -181,7 +181,7 @@ Section SyntacticEntailment.
                                  /\ Ri i' w'
                                  /\ Rv (i', w') (i, w)} )> (k i) (w)) ->
       syntails X false (iter k i) w <( φ EU ψ )>
-  | SynEuIter: forall {X b} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEuIter: forall {X b} {I} Ri Rv (i: I) w (k: I -> ctree E B (I + X)) (φ: ticll E) (ψ: ticl E (opt X b)),
       well_founded Rv ->
       Ri i w ->
       is_live w ->
@@ -195,28 +195,28 @@ Section SyntacticEntailment.
                          | inr r => entails X b ψ (Ret r : ctree E B X) w'
                          end} )> (k i) (w)) ->
       syntails X b (iter k i) w <( φ EU ψ )>
-  | SynAnBrS: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAnBrS: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (y: Y) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (BrS c k) w φ ->
       (forall (y: Y), syntails X b (k y) w ψ) ->
       syntails X b (BrS c k) w <( φ AN ψ )>
-  | SynAnStep: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAnStep: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Step t) w φ ->
       syntails X b t w ψ ->
       syntails X b (Step t) w <( φ AN ψ )>
-  | SynAnVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAnVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       syntails X false (Vis e k) w φ ->
       syntails X b (Vis e k) (Pas e) ψ ->
       syntails X b (Vis e k) w <( φ AN ψ )>
-  | SynAnVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (wit: Y) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynAnVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (wit: Y) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Vis e k) (Pas e) φ ->
       (forall (v: Y), syntails X b (k v) (Act e v) ψ) ->
       syntails X b (Vis e k) (Pas e) <( φ AN ψ )>
-  | SynAnBindL: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b) w R,
+  | SynAnBindL: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)) w R,
       entails Y true (Cx Q_A φ (CRet R)) t w ->
       (forall r w', R r w' -> syntails X b (k r) w' ψ) ->
       syntails X b (x <- t ;; k x) w <( φ AN ψ )>
-  | SynAnBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b) w R,
+  | SynAnBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)) w R,
       entails Y true (CRet R) t w ->
       (forall r w', R r w' -> syntails X b (k r) w' <( φ AN ψ )>) ->
       syntails X b (x <- t ;; k x) w <( φ AN ψ )>
@@ -230,24 +230,24 @@ Section SyntacticEntailment.
                         {fun (lr: I + X) (w': World E) =>
                            exists i', lr = inl i' /\ Ri i' w' /\ Rv i' i} )> (k i) (w)) ->
       syntails X false (iter k i) w <( φ AN ψ )>
-  | SynEnBrS: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEnBrS: forall {X b} w {Y} (c: B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (BrS c k) w φ ->
       (exists (y: Y), entails X b <( ψ )> (k y) (w)) ->
       syntails X b (BrS c k) w <( φ EN ψ )>
-  | SynEnStep: forall {X b} w t (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEnStep: forall {X b} w t (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Step t) w φ ->
       syntails X b t w ψ ->
       syntails X b (Step t) w <( φ EN ψ )>
-  | SynEnVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEnVisAsk: forall {X b} w {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       syntails X false (Vis e k) w φ ->
       syntails X b (Vis e k) (Pas e) ψ ->
       syntails X b (Vis e k) w <( φ EN ψ )>
-  | SynEnVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b),
+  | SynEnVisRcv: forall {X b} {Y} (e: E Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)),
       syntails X false (Vis e k) (Pas e) φ ->
       (exists (v: Y), entails X b <( ψ )> (k v) (Act e v)) ->
       syntails X b (Vis e k) (Pas e) <( φ EN ψ )>
-  | SynEnBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl_at E X b) w R,
+  | SynEnBindR: forall {X b} {Y} (t: ctree E B Y) (k: Y -> ctree E B X) (φ: ticll E) (ψ: ticl E (opt X b)) w R,
       entails Y true (CRet R) t w ->
       (forall r w', R r w' -> syntails X b (k r) w' <( φ EN ψ )>) ->
       syntails X b (x <- t ;; k x) w <( φ EN ψ )>
@@ -326,7 +326,7 @@ Section SyntacticEntailment.
   Set Implicit Arguments.
 
   (** Soundness follows the derivation, including its prefix-guard evidence. *)
-  Theorem soundness : forall X b (t: ctree E B X) w (p: ticl_at E X b),
+  Theorem soundness : forall X b (t: ctree E B X) w (p: ticl E (opt X b)),
       syntails X b t w p -> <( t, w |= p )>.
   Proof.
     intros X b t w p H; induction H.

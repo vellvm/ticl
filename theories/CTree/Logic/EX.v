@@ -25,7 +25,7 @@ Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
   (** A stuck tree does not satisfy [φ EN ψ], at either formula mode. *)
-  Lemma en_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl_at E X b),
+  Lemma en_stuck: forall {b: bool} w (φ: ticll E) (ψ: ticl E (opt X b)),
       ~ <( {Stuck: ctree E B X}, w |= φ EN ψ )>.
   Proof.
     intros * H; cdestruct H.
@@ -34,7 +34,7 @@ Section BasicLemmas.
 
   (** Hidden branching retains a transition from the selected branch. *)
   Lemma en_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Br c k}, w |= φ EN ψ )> <->
         <( {Br c k}, w |=L φ )>
         /\ (exists (y: Y) t' w', |k y, w| ↦ |t', w'| /\ <( t', w' |= ψ )>).
@@ -50,7 +50,7 @@ Section BasicLemmas.
 
   (** Visible branching exposes a successor satisfying the indexed target. *)
   Lemma en_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {BrS c k}, w |= φ EN ψ )> <->
         <( {BrS c k}, w |=L φ )>
         /\ (exists (y: Y), <( {k y}, w |= ψ )>).
@@ -68,7 +68,7 @@ Section BasicLemmas.
 
   (** A visible step exposes its continuation at the same world. *)
   Lemma en_step: forall {b: bool} (t: ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Step t}, w |= φ EN ψ )> <->
         <( {Step t}, w |=L φ )> /\ <( t, w |= ψ )>.
   Proof.
@@ -85,7 +85,7 @@ Section BasicLemmas.
 
   (** A visible event first asks its question from an active world. *)
   Lemma en_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      w (φ: ticll E) (ψ: ticl_at E X b),
+      w (φ: ticll E) (ψ: ticl E (opt X b)),
       is_active w ->
       <( {Vis e k}, w |= φ EN ψ )> <->
         <( {Vis e k}, w |=L φ )> /\ <( {Vis e k}, {Pas e} |= ψ )>.
@@ -100,7 +100,7 @@ Section BasicLemmas.
 
   (** A visible event that asked exposes the selected answer and its world. *)
   Lemma en_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (φ: ticll E) (ψ: ticl_at E X b),
+      (φ: ticll E) (ψ: ticl E (opt X b)),
       <( {Vis e k}, {Pas e} |= φ EN ψ )> <->
         <( {Vis e k}, {Pas e} |=L φ )> /\ (exists (v: Y), <( {k v}, {Act e v} |= ψ )>).
   Proof.
@@ -113,7 +113,7 @@ Section BasicLemmas.
   Qed.
 
   (** Return completion cannot satisfy an indexed next target. *)
-  Lemma en_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl_at E X b),
+  Lemma en_ret: forall {b: bool} (r: X) w (φ: ticll E) (ψ: ticl E (opt X b)),
       ~ <( {Ret r: ctree E B X}, w |= φ EN ψ )>.
   Proof.
     intros * H.

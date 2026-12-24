@@ -19,10 +19,10 @@ Generalizable All Variables.
 
 (** Semantic implication and equivalence at a model-compatible formula index. *)
 Definition impl_ticl {M E B} {K : Kripke M E B} (X : Type) (b : bool)
-    : relation (ticl_at E X b) :=
+    : relation (ticl E (opt X b)) :=
   fun p q => forall (t : M E B X) w, entails X b p t w -> entails X b q t w.
 Definition equiv_ticl {M E B} {K : Kripke M E B} (X : Type) (b : bool)
-    : relation (ticl_at E X b) :=
+    : relation (ticl E (opt X b)) :=
   fun p q => impl_ticl X b p q /\ impl_ticl X b q p.
 
 Section EquivTiclEquivalences.
@@ -64,35 +64,35 @@ Section EquivTiclFormulas.
       equiv_ticl X b ==> eq ==> eq ==> iff as equiv_ticl_entails.
   Proof. intros p q [pq qp] t w; split; auto. Qed.
 
-  Global Add Parametric Morphism : (@CAnd E (if b then Some X else None))
+  Global Add Parametric Morphism : (@CAnd E (opt X b))
       with signature impl_ticl X b ==> impl_ticl X b ==> impl_ticl X b
       as impl_ticl_and.
   Proof.
     intros p q pq p' q' pq' t w H; apply ticl_and in H; apply ticl_and.
     destruct H; split; auto.
   Qed.
-  Global Add Parametric Morphism : (@CAnd E (if b then Some X else None))
+  Global Add Parametric Morphism : (@CAnd E (opt X b))
       with signature equiv_ticl X b ==> equiv_ticl X b ==> equiv_ticl X b
       as equiv_ticl_and.
   Proof.
     intros p q [pq qp] p' q' [pq' qp']; split;
       eapply impl_ticl_and; eassumption.
   Qed.
-  Global Add Parametric Morphism : (@COr E (if b then Some X else None))
+  Global Add Parametric Morphism : (@COr E (opt X b))
       with signature impl_ticl X b ==> impl_ticl X b ==> impl_ticl X b
       as impl_ticl_or.
   Proof.
     intros p q pq p' q' pq' t w H; apply ticl_or in H; apply ticl_or.
     destruct H; [left | right]; auto.
   Qed.
-  Global Add Parametric Morphism : (@COr E (if b then Some X else None))
+  Global Add Parametric Morphism : (@COr E (opt X b))
       with signature equiv_ticl X b ==> equiv_ticl X b ==> equiv_ticl X b
       as equiv_ticl_or.
   Proof.
     intros p q [pq qp] p' q' [pq' qp']; split;
       eapply impl_ticl_or; eassumption.
   Qed.
-  Global Add Parametric Morphism : (@Cx E (if b then Some X else None))
+  Global Add Parametric Morphism : (@Cx E (opt X b))
       with signature eq ==> impl_ticl X false ==> impl_ticl X b ==> impl_ticl X b
       as impl_ticl_next.
   Proof.
@@ -102,14 +102,14 @@ Section EquivTiclFormulas.
     - apply ticl_en in H as (Hp & t' & w' & TR & Hr); apply ticl_en.
       split; [auto | exists t', w'; auto].
   Qed.
-  Global Add Parametric Morphism : (@Cx E (if b then Some X else None))
+  Global Add Parametric Morphism : (@Cx E (opt X b))
       with signature eq ==> equiv_ticl X false ==> equiv_ticl X b ==> equiv_ticl X b
       as equiv_ticl_next.
   Proof.
     intros c p q [pq qp] p' q' [pq' qp']; split;
       (eapply impl_ticl_next; [reflexivity | eassumption | eassumption]).
   Qed.
-  Global Add Parametric Morphism : (@Cu E (if b then Some X else None))
+  Global Add Parametric Morphism : (@Cu E (opt X b))
       with signature eq ==> impl_ticl X false ==> impl_ticl X b ==> impl_ticl X b
       as impl_ticl_until.
   Proof.
@@ -123,7 +123,7 @@ Section EquivTiclFormulas.
       + apply StepE. destruct H as (Hp & t' & w' & TR & Hr & IH).
         split; [auto | exists t', w'; auto].
   Qed.
-  Global Add Parametric Morphism : (@Cu E (if b then Some X else None))
+  Global Add Parametric Morphism : (@Cu E (opt X b))
       with signature eq ==> equiv_ticl X false ==> equiv_ticl X b ==> equiv_ticl X b
       as equiv_ticl_until.
   Proof.
@@ -197,7 +197,7 @@ Section TiclEquations.
   Infix "⩸" := (@equiv_ticl M E B KMS X b) (at level 58, left associativity).
 
   (** Left injection of [p] into [p \/ q] *)
-  Lemma impl_or_injL: forall (p q: ticl_at E X b),
+  Lemma impl_or_injL: forall (p q: ticl E (opt X b)),
       p ⋖ <( p \/ q )>.
   Proof.
     intros p q t w R.
@@ -206,7 +206,7 @@ Section TiclEquations.
   Qed.
 
   (** Right injection of [q] into [p \/ q] *)
-  Lemma impl_or_injR: forall (p q: ticl_at E X b),
+  Lemma impl_or_injR: forall (p q: ticl E (opt X b)),
       q ⋖ <( p \/ q )>.
   Proof.
     intros p q t w R.
@@ -215,7 +215,7 @@ Section TiclEquations.
   Qed.
   
   (** Or and implication *)
-  Lemma impl_or_impl_or: forall (p q R : ticl_at E X b),      
+  Lemma impl_or_impl_or: forall (p q R : ticl E (opt X b)),      
       <( p \/ q )> ⋖ R -> p ⋖ R \/ q ⋖ R.
   Proof.
     unfold impl_ticl.
@@ -227,7 +227,7 @@ Section TiclEquations.
   Qed.
 
   (** And and implication *)
-  Lemma impl_or_impl_and: forall (p q R : ticl_at E X b),
+  Lemma impl_or_impl_and: forall (p q R : ticl E (opt X b)),
       p ⋖ R /\ q ⋖ R ->
       <( p \/ q )> ⋖ R.
   Proof.
@@ -244,7 +244,7 @@ Section TiclEquations.
       Intuitively, we can have a trace where [p] holds now and either [q] or [r] holds next.
       But if we chose [q] to hold next, we lose the information that [r] holds next.
   *)
-  Lemma impl_an_or: forall (p : ticll E) (q r : ticl_at E X b),
+  Lemma impl_an_or: forall (p : ticll E) (q r : ticl E (opt X b)),
       <( p AN q \/ p AN r )> ⋖ <( p AN (q \/ r) )>.
   Proof.
     unfold impl_ticl.
@@ -261,7 +261,7 @@ Section TiclEquations.
   Qed.
   
   (** [p AU q] is equivalent to [q] or [p] holds now and [p AU q] holds next. *)
-  Lemma equiv_au_an (p : ticll E) (q : ticl_at E X b) :
+  Lemma equiv_au_an (p : ticll E) (q : ticl E (opt X b)) :
       <( p AU q )> ⩸ <( q \/ p AN (p AU q) )>.
   Proof.
     split; intros t w H.
@@ -276,7 +276,7 @@ Section TiclEquations.
   Qed.
 
   (** [p EU q] is equivalent to [q] or [p] holds now and [p EU q] holds next. *)
-  Lemma equiv_eu_en (p : ticll E) (q : ticl_at E X b) :
+  Lemma equiv_eu_en (p : ticll E) (q : ticl E (opt X b)) :
       <( p EU q )> ⩸ <( q \/ p EN (p EU q) )>.
   Proof.
     split; intros t w H.
@@ -292,7 +292,7 @@ Section TiclEquations.
 
   (** [p AU (p AN q)] implies [p AN (p AU q)].
       Intuitively, we move the [AN] from the end to the beginning. *)
-  Lemma impl_auan_anau: forall (p: ticll E) (q: ticl_at E X b),
+  Lemma impl_auan_anau: forall (p: ticll E) (q: ticl E (opt X b)),
       <( p AU (p AN q) )> ⋖ <( p AN (p AU q) )>.
   Proof.
     intros p q t w H.
@@ -314,7 +314,7 @@ Section TiclEquations.
 
   (** [p EU (p EN q)] implies [p EN (p EU q)].
       Intuitively, we move the [EN] from the end to the beginning. *)
-  Lemma impl_euen_eneu: forall (p: ticll E) (q: ticl_at E X b),
+  Lemma impl_euen_eneu: forall (p: ticll E) (q: ticl E (opt X b)),
       <( p EU (p EN q) )> ⋖ <( p EN (p EU q) )>.
   Proof.
     intros p q t w H.
@@ -335,7 +335,7 @@ Section TiclEquations.
   Qed.
 
   (** [p AU q] is idempotent. *)
-  Lemma equiv_au_idem: forall (p: ticll E) (q: ticl_at E X b),
+  Lemma equiv_au_idem: forall (p: ticll E) (q: ticl E (opt X b)),
       <( p AU q )> ⩸ <( p AU (p AU q) )>.
   Proof.
     split; intros * t w H; cinduction H.
@@ -351,7 +351,7 @@ Section TiclEquations.
   Qed.
 
   (** [p EU q] is idempotent. *)
-  Lemma equiv_eu_idem: forall (p: ticll E) (q: ticl_at E X b),
+  Lemma equiv_eu_idem: forall (p: ticll E) (q: ticl E (opt X b)),
       <( p EU q )> ⩸ <( p EU (p EU q) )>.
   Proof.
     split; unfold impl_ticl; intros; cinduction H.
