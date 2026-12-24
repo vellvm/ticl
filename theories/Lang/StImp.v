@@ -350,7 +350,7 @@ Module StImp.
     Qed.
 
     (** Assignment with an indexed endpoint at the logged final return. *)
-    Lemma au_cprog_assgn {suffix : bool}: forall x a ctx r w (ψ : ticllW Ctx) (φ : ticl_at (writerE Ctx) (Ctx * unit) suffix),
+    Lemma au_cprog_assgn {suffix : bool}: forall x a ctx r w (ψ : ticllW Ctx) (φ : ticl (writerE Ctx) (opt (Ctx * unit) suffix)),
         <( {instr_exp a ctx}, w |=R ret= {(ctx, r)} w )> ->
         is_active w ->
         <( {log (add x r ctx): ctreeW Ctx B unit}, w |=L ψ )> ->
@@ -383,7 +383,7 @@ Module StImp.
       eapply (an_state_bind_r_eq _ _ (b:=true)); eauto.
     Qed.
     
-    Lemma au_cprog_seq {suffix : bool}: forall a b ctx ctx' w w' (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix),
+    Lemma au_cprog_seq {suffix : bool}: forall a b ctx ctx' w w' (φ : ticllW Ctx) (ψ : ticl (writerE Ctx) (opt (Ctx * unit) suffix)),
         <( {instr_prog a ctx}, w |=R φ AU ret= {(ctx', tt)} w' )> ->
         <( {instr_prog b ctx'}, w' |= φ AU ψ )> ->
         <( {instr_prog [[ a ;;; b ]] ctx}, w |= φ AU ψ )>.
@@ -408,7 +408,7 @@ Module StImp.
 
     (** * Conditional: structural temporal lemmas *)
     (** If-then-else [if c then t else f] lemmas *)
-    Lemma au_cprog_ite {suffix : bool}: forall c ctx w (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) (b: bool) t f,
+    Lemma au_cprog_ite {suffix : bool}: forall c ctx w (φ : ticllW Ctx) (ψ : ticl (writerE Ctx) (opt (Ctx * unit) suffix)) (b: bool) t f,
         <( {instr_comp c ctx}, w |=R ret= {(ctx, b)} w )> ->
         (if b then
            <( {instr_prog t ctx}, w |= φ AU ψ )>
@@ -426,7 +426,7 @@ Module StImp.
 
     (** * While loops *)
     (** Unroll one iteration of the while loop if [c] evaluates to [true] *)
-    Lemma au_cprog_while_true {suffix : bool}: forall c t w w' (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) ctx ctx',
+    Lemma au_cprog_while_true {suffix : bool}: forall c t w w' (φ : ticllW Ctx) (ψ : ticl (writerE Ctx) (opt (Ctx * unit) suffix)) ctx ctx',
         <( {instr_comp c ctx}, w |=R ret={(ctx, true)} w )> ->
         <( {instr_prog t ctx}, w |=R φ AU ret={(ctx', tt)} w' )> ->
         <( {instr_prog [[ while c do t done ]] ctx'}, w' |= φ AU ψ )> ->
@@ -443,7 +443,7 @@ Module StImp.
     Qed.
 
     (** The loop terminates if [c] evaluates to [false] *)
-    Lemma au_cprog_while_false {suffix : bool}: forall c t w (φ : ticllW Ctx) (ψ : ticl_at (writerE Ctx) (Ctx * unit) suffix) ctx,
+    Lemma au_cprog_while_false {suffix : bool}: forall c t w (φ : ticllW Ctx) (ψ : ticl (writerE Ctx) (opt (Ctx * unit) suffix)) ctx,
         <( {instr_comp c ctx}, w |=R ret={(ctx, false)} w )> ->
         <( {Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)}, w |= ψ )> ->
         <( {instr_prog [[ while c do t done ]] ctx}, w |= φ AU ψ )>.

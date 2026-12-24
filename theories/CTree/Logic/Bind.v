@@ -293,7 +293,7 @@ Section BindLemmas.
 
   (** Native return hands the complete indexed obligation to the continuation. *)
   Theorem ticl_bind_ret {X Y} {b : bool} :
-    forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl_at E X b) R,
+    forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl E (opt X b)) R,
       <( t, w |=R ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= p )>) ->
       <( {CTree.bind t k}, w |= p )>.
@@ -303,7 +303,7 @@ Section BindLemmas.
   Qed.
 
   Theorem ticl_bind_ret_eq {X Y} {b : bool} :
-    forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl_at E X b) r wr,
+    forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl E (opt X b)) r wr,
       <( t, w |=R ret= r wr )> ->
       <( {k r}, wr |= p )> -> <( {CTree.bind t k}, w |= p )>.
   Proof.
@@ -313,7 +313,7 @@ Section BindLemmas.
 
   Theorem an_bind_l {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) R,
+      (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi AN ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= psi )>) ->
       <( {CTree.bind t k}, w |= phi AN psi )>.
@@ -331,7 +331,7 @@ Section BindLemmas.
 
   Theorem u_bind_r {X Y} {b : bool} (q : ticlq) :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) R,
+      (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R {Cu q phi <( ret R )>} )> ->
       (forall y w', R y w' -> <( {k y}, w' |= {Cu q phi psi} )>) ->
       <( {CTree.bind t k}, w |= {Cu q phi psi} )>.
@@ -368,7 +368,7 @@ Section BindLemmas.
   (** [u_bind_r] at [AU]. *)
   Theorem au_bind_r {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) R,
+      (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi AU ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi AU psi )>) ->
       <( {CTree.bind t k}, w |= phi AU psi )>.
@@ -377,7 +377,7 @@ Section BindLemmas.
   (** [u_bind_r] at [EU]. *)
   Theorem eu_bind_r {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) R,
+      (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi EU ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi EU psi )>) ->
       <( {CTree.bind t k}, w |= phi EU psi )>.
@@ -385,7 +385,7 @@ Section BindLemmas.
 
   Theorem u_bind_r_eq {X Y} {b : bool} (q : ticlq) :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) r wr,
+      (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R {Cu q phi <( ret= r wr )>} )> ->
       <( {k r}, wr |= {Cu q phi psi} )> ->
       <( {CTree.bind t k}, w |= {Cu q phi psi} )>.
@@ -396,7 +396,7 @@ Section BindLemmas.
   (** [u_bind_r_eq] at [AU]. *)
   Theorem au_bind_r_eq {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) r wr,
+      (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R phi AU ret= r wr )> ->
       <( {k r}, wr |= phi AU psi )> ->
       <( {CTree.bind t k}, w |= phi AU psi )>.
@@ -405,7 +405,7 @@ Section BindLemmas.
   (** [u_bind_r_eq] at [EU]. *)
   Theorem eu_bind_r_eq {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) r wr,
+      (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R phi EU ret= r wr )> ->
       <( {k r}, wr |= phi EU psi )> ->
       <( {CTree.bind t k}, w |= phi EU psi )>.
@@ -413,7 +413,7 @@ Section BindLemmas.
 
   Theorem ax_au_bind_r {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w
-      (phi : ticll E) (psi : ticl_at E X b) R,
+      (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R AX (phi AU ret R) )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi AU psi )>) ->
       <( {CTree.bind t k}, w |= AX (phi AU psi) )>.
@@ -526,7 +526,7 @@ Section LogLemmas.
 
   (** A log is two steps: it asks [Log s] from an active world, then receives [tt]. *)
   Lemma an_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     is_active w ->
     <( {log s;; k}, w |= phi AN psi )> <->
     <( {log s;; k}, w |=L phi )> /\ <( {log s;; k}, {Wait s} |= psi )>.
@@ -535,7 +535,7 @@ Section LogLemmas.
     now rewrite an_vis_ask by exact Ha.
   Qed.
   Lemma an_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     <( {log s;; k}, {Wait s} |= phi AN psi )> <->
     <( {log s;; k}, {Wait s} |=L phi )> /\ <( k, {Observed s} |= psi )>.
   Proof.
@@ -545,7 +545,7 @@ Section LogLemmas.
     - intros [Hp Hnext]; split; [exact Hp | intros []; exact Hnext].
   Qed.
   Lemma au_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     is_active w ->
     <( {log s;; k}, w |= phi AU psi )> <->
     <( {log s;; k}, w |= psi )> \/
@@ -555,7 +555,7 @@ Section LogLemmas.
     now rewrite <- au_vis_ask by exact Ha.
   Qed.
   Lemma au_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     <( {log s;; k}, {Wait s} |= phi AU psi )> <->
     <( {log s;; k}, {Wait s} |= psi )> \/
     (<( {log s;; k}, {Wait s} |=L phi )> /\ <( k, {Observed s} |= phi AU psi )>).
@@ -585,7 +585,7 @@ Section LogLemmas.
     - intros [Hp Hnext]; split; [exact Hp | intros []; exact Hnext].
   Qed.
   Lemma en_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     is_active w ->
     <( {log s;; k}, w |= phi EN psi )> <->
     <( {log s;; k}, w |=L phi )> /\ <( {log s;; k}, {Wait s} |= psi )>.
@@ -594,7 +594,7 @@ Section LogLemmas.
     now rewrite en_vis_ask by exact Ha.
   Qed.
   Lemma en_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     <( {log s;; k}, {Wait s} |= phi EN psi )> <->
     <( {log s;; k}, {Wait s} |=L phi )> /\ <( k, {Observed s} |= psi )>.
   Proof.
@@ -604,7 +604,7 @@ Section LogLemmas.
     - intros [Hp Hnext]; split; [exact Hp | exists tt; exact Hnext].
   Qed.
   Lemma eu_log_ask_iff {X W} {b : bool} (s : W) (k : ctreeW W B X) w
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     is_active w ->
     <( {log s;; k}, w |= phi EU psi )> <->
     <( {log s;; k}, w |= psi )> \/
@@ -614,7 +614,7 @@ Section LogLemmas.
     now rewrite <- eu_vis_ask by exact Ha.
   Qed.
   Lemma eu_log_rcv_iff {X W} {b : bool} (s : W) (k : ctreeW W B X)
-      (phi : ticll (writerE W)) (psi : ticl_at (writerE W) X b) :
+      (phi : ticll (writerE W)) (psi : ticl (writerE W) (opt X b)) :
     <( {log s;; k}, {Wait s} |= phi EU psi )> <->
     <( {log s;; k}, {Wait s} |= psi )> \/
     (<( {log s;; k}, {Wait s} |=L phi )> /\ <( k, {Observed s} |= phi EU psi )>).
@@ -646,7 +646,7 @@ Section LogLemmas.
 
   (** A log takes two next steps: [phi] holds before asking, [phi'] while waiting. *)
   Lemma an_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+      (phi phi' : ticll (writerE S)) (psi : ticl (writerE S) (opt X b)),
     is_active w ->
     <( {log s;; k}, w |=L phi )> ->
     <( {log s;; k}, {Wait s} |=L phi' )> ->
@@ -658,12 +658,12 @@ Section LogLemmas.
     apply an_log_rcv_iff; auto.
   Qed.
   Lemma ax_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (psi : ticl_at (writerE S) X b),
+      (psi : ticl (writerE S) (opt X b)),
     is_active w -> <( k, {Observed s} |= psi )> ->
     <( {log s;; k}, w |= AX (AX psi) )>.
   Proof. intros; apply an_log; auto; apply ticl_now; auto with ticl. Qed.
   Lemma au_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+      (phi : ticll (writerE S)) (psi : ticl (writerE S) (opt X b)),
     is_active w ->
     <( {log s;; k}, w |=L phi )> ->
     <( {log s;; k}, {Wait s} |=L phi )> ->
@@ -675,12 +675,12 @@ Section LogLemmas.
     apply au_log_rcv_iff; right; auto.
   Qed.
   Lemma af_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (psi : ticl_at (writerE S) X b),
+      (psi : ticl (writerE S) (opt X b)),
     is_active w -> <( k, {Observed s} |= AF psi )> ->
     <( {log s;; k}, w |= AF psi )>.
   Proof. intros; apply au_log; auto; apply ticl_now; auto with ticl. Qed.
   Lemma en_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (phi phi' : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+      (phi phi' : ticll (writerE S)) (psi : ticl (writerE S) (opt X b)),
     is_active w ->
     <( {log s;; k}, w |=L phi )> ->
     <( {log s;; k}, {Wait s} |=L phi' )> ->
@@ -692,7 +692,7 @@ Section LogLemmas.
     apply en_log_rcv_iff; auto.
   Qed.
   Lemma eu_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (phi : ticll (writerE S)) (psi : ticl_at (writerE S) X b),
+      (phi : ticll (writerE S)) (psi : ticl (writerE S) (opt X b)),
     is_active w ->
     <( {log s;; k}, w |=L phi )> ->
     <( {log s;; k}, {Wait s} |=L phi )> ->
@@ -704,7 +704,7 @@ Section LogLemmas.
     apply eu_log_rcv_iff; right; auto.
   Qed.
   Lemma ef_log {X S} {b : bool} : forall (s : S) (k : ctreeW S B X) w
-      (psi : ticl_at (writerE S) X b),
+      (psi : ticl (writerE S) (opt X b)),
     is_active w -> <( k, {Observed s} |= EF psi )> ->
     <( {log s;; k}, w |= EF psi )>.
   Proof. intros; apply eu_log; auto; apply ticl_now; auto with ticl. Qed.

@@ -630,7 +630,7 @@ Module HeapImp.
     (** * Variable assignment: structural temporal lemmas *)
     (** A variable write reaches an indexed endpoint after logging the new context. *)
     Lemma au_cprog_var_write {b : bool}: forall x a mem r w
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) b)),
         let mem' := update_store x r mem in
         <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
         is_active w ->
@@ -651,7 +651,7 @@ Module HeapImp.
     (** * Heap write: structural temporal lemmas *)
     (** A heap write reaches an indexed endpoint after logging the updated heap. *)
     Lemma au_cprog_heap_write {b : bool}: forall ae ve mem addr val w
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) b)),
         let mem' := update_heap addr val mem in
         <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
         <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
@@ -675,7 +675,7 @@ Module HeapImp.
     (** * Heap free: structural temporal lemmas *)
     (** A heap free reaches an indexed endpoint after logging the updated heap. *)
     Lemma au_cprog_heap_free {b : bool}: forall ae mem addr w
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b),
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) b)),
         let mem' := free_heap addr mem in
         <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
         is_active w ->
@@ -706,7 +706,7 @@ Module HeapImp.
     Qed.
     
     Lemma au_cprog_seq {suffix : bool}: forall a b mem mem' w w'
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) suffix),
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) suffix)),
         <( {instr_prog a mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
         <( {instr_prog b mem'}, w' |= φ AU ψ )> ->
         <( {instr_prog <{ a ;;; b }> mem}, w |= φ AU ψ )>.
@@ -732,7 +732,7 @@ Module HeapImp.
     (** * Conditional: structural temporal lemmas *)
     (** If-then-else [if c then t else f] lemmas *)
     Lemma au_cprog_ite {suffix : bool}: forall c mem w
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) suffix) (b: bool) t f,
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) suffix)) (b: bool) t f,
         <( {instr_comp c mem}, w |=R ret= {(mem, b)} w )> ->
         (if b then
            <( {instr_prog t mem}, w |= φ AU ψ )>
@@ -750,7 +750,7 @@ Module HeapImp.
     (** * While loops *)
     (** Unroll one iteration of the while loop if [c] evaluates to [true] *)
     Lemma au_cprog_while_true {b : bool}: forall c t w w'
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b) mem mem',
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) b)) mem mem',
         <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
         <( {instr_prog t mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
         <( {instr_prog <{ while c do t done }> mem'}, w' |= φ AU ψ )> ->
@@ -768,7 +768,7 @@ Module HeapImp.
 
     (** The loop terminates if [c] evaluates to [false] *)
     Lemma au_cprog_while_false {b : bool}: forall c t w
-        (φ : ticllW Mem) (ψ : ticl_at (writerE Mem) (Mem * unit) b) mem,
+        (φ : ticllW Mem) (ψ : ticl (writerE Mem) (opt (Mem * unit) b)) mem,
         <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
         <( {Ret (mem, tt): ctreeW Mem B (Mem * unit)}, w |= ψ )> ->
         <( {instr_prog <{ while c do t done }> mem}, w |= φ AU ψ )>.

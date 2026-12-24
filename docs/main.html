@@ -172,7 +172,7 @@
     Both sorts use the shared <code>&lt;( ... )&gt;</code> formula grammar and <code>custom ticl</code> entry: temporal guards are prefixes, next/until inherit their target's index, globals are prefixes, and Boolean operands share an index.</p>
     <p>For <code>p : ticll E</code>, <code>entails X false p</code> has domain <code>M E B X -&gt; World E -&gt; Prop</code>; the same prefix can be interpreted at any result type, including an independent <code>Y</code>.
     For <code>r : ticlr E X</code>, <code>entails X true r</code> has that domain only at the result type <code>X</code> fixed by <code>r</code>.
-    The judgments <code>&lt;( t, w |=L p )&gt;</code>, <code>&lt;( t, w |=R r )&gt;</code>, and <code>&lt;( t, w |= f )&gt;</code> for <code>f : ticl_at E X b</code> with a variable mode <code>b</code> are all notations for <code>entails</code>.
+    The judgments <code>&lt;( t, w |=L p )&gt;</code>, <code>&lt;( t, w |=R r )&gt;</code>, and <code>&lt;( t, w |= f )&gt;</code> for <code>f : ticl E (opt X b)</code> with a variable mode <code>b</code> are all notations for <code>entails</code>.
     The unapplied predicates are written <code>⟦p⟧L</code>, <code>⟦r⟧R</code>, and <code>⟦f⟧</code>, as in <code>auc ⟦p⟧L ⟦r⟧</code>.
     Native return chooses one result witness for all successors. Constructor laws, relations, structural rules, derivations, and soundness remain shared proof families rather than duplicated prefix/suffix APIs.</p>
     <ul>

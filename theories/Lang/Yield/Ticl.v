@@ -49,7 +49,7 @@ Section Rules.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
   Local Abbreviation T := (thread memE B).
   Local Abbreviation P := (pool memE B).
-  Local Abbreviation F b := (ticl_at (writerE Mem) (Mem * unit) b).
+  Local Abbreviation F b := (ticl (writerE Mem) (opt (Mem * unit) b)).
   Local Abbreviation instr_exp := (@instr_exp B).
   Local Abbreviation instr_comp := (@instr_comp B).
   Local Abbreviation instr_prog := (@instr_prog B).

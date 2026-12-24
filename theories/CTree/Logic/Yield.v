@@ -32,7 +32,7 @@ Section Alts.
   Context {E B : Type -> Type} {HB : Bn -< B} {X : Type}.
 
   Lemma an_alts {b} m (k : Fin.t (S m) -> ctree E B X) w
-      (φ : ticll E) (ψ : ticl_at E X b) :
+      (φ : ticll E) (ψ : ticl E (opt X b)) :
     <( {br_alts m (fun a => Step (k a))}, w |=L φ )> ->
     (forall a, <( {k a}, w |= ψ )>) ->
     <( {br_alts m (fun a => Step (k a))}, w |= φ AN ψ )>.
@@ -46,7 +46,7 @@ Section Alts.
   Qed.
 
   Lemma en_alts {b} m (k : Fin.t (S m) -> ctree E B X) w
-      (φ : ticll E) (ψ : ticl_at E X b) :
+      (φ : ticll E) (ψ : ticl E (opt X b)) :
     <( {br_alts m (fun a => Step (k a))}, w |=L φ )> ->
     (exists a, <( {k a}, w |= ψ )>) ->
     <( {br_alts m (fun a => Step (k a))}, w |= φ EN ψ )>.
@@ -60,7 +60,7 @@ Section Alts.
   Qed.
 
   Lemma au_alts {b} m (k : Fin.t (S m) -> ctree E B X) w
-      (φ : ticll E) (ψ : ticl_at E X b) :
+      (φ : ticll E) (ψ : ticl E (opt X b)) :
     <( {br_alts m (fun a => Step (k a))}, w |=L φ )> ->
     (forall a, <( {k a}, w |= φ AU ψ )>) ->
     <( {br_alts m (fun a => Step (k a))}, w |= φ AU ψ )>.
@@ -74,7 +74,7 @@ Section Alts.
   Qed.
 
   Lemma eu_alts {b} m (k : Fin.t (S m) -> ctree E B X) w
-      (φ : ticll E) (ψ : ticl_at E X b) :
+      (φ : ticll E) (ψ : ticl E (opt X b)) :
     <( {br_alts m (fun a => Step (k a))}, w |=L φ )> ->
     (exists a, <( {k a}, w |= φ EU ψ )>) ->
     <( {br_alts m (fun a => Step (k a))}, w |= φ EU ψ )>.
@@ -124,28 +124,28 @@ Section PoolSelect.
        (snd (sched_pick sch n st a)) σ).
 
   Lemma an_pool_select {b} n (v : P (S n)) st σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool sch (S n) v None st σ}, w |=L φ )> ->
     (forall a, <( {picked n v st σ a}, w |= ψ )>) ->
     <( {instr_pool sch (S n) v None st σ}, w |= φ AN ψ )>.
   Proof. intros Hφ Hk; rewrite instr_pool_select in Hφ |- *; now apply an_alts. Qed.
 
   Lemma en_pool_select {b} n (v : P (S n)) st σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool sch (S n) v None st σ}, w |=L φ )> ->
     (exists a, <( {picked n v st σ a}, w |= ψ )>) ->
     <( {instr_pool sch (S n) v None st σ}, w |= φ EN ψ )>.
   Proof. intros Hφ Hk; rewrite instr_pool_select in Hφ |- *; now apply en_alts. Qed.
 
   Lemma au_pool_select {b} n (v : P (S n)) st σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool sch (S n) v None st σ}, w |=L φ )> ->
     (forall a, <( {picked n v st σ a}, w |= φ AU ψ )>) ->
     <( {instr_pool sch (S n) v None st σ}, w |= φ AU ψ )>.
   Proof. intros Hφ Hk; rewrite instr_pool_select in Hφ |- *; now apply au_alts. Qed.
 
   Lemma eu_pool_select {b} n (v : P (S n)) st σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool sch (S n) v None st σ}, w |=L φ )> ->
     (exists a, <( {picked n v st σ a}, w |= φ EU ψ )>) ->
     <( {instr_pool sch (S n) v None st σ}, w |= φ EU ψ )>.
@@ -171,28 +171,28 @@ Section PoolSelectND.
   Local Abbreviation P := (pool (stateE Σ) B).
 
   Lemma an_pool_select_nd {b} n (v : P (S n)) σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |=L φ )> ->
     (forall i, <( {instr_pool nd_scheduler (S n) v (Some i) tt σ}, w |= ψ )>) ->
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |= φ AN ψ )>.
   Proof. intros Hφ Hk; apply an_pool_select; auto. Qed.
 
   Lemma en_pool_select_nd {b} n (v : P (S n)) σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |=L φ )> ->
     (exists i, <( {instr_pool nd_scheduler (S n) v (Some i) tt σ}, w |= ψ )>) ->
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |= φ EN ψ )>.
   Proof. intros Hφ Hk; apply en_pool_select; auto. Qed.
 
   Lemma au_pool_select_nd {b} n (v : P (S n)) σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |=L φ )> ->
     (forall i, <( {instr_pool nd_scheduler (S n) v (Some i) tt σ}, w |= φ AU ψ )>) ->
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |= φ AU ψ )>.
   Proof. intros Hφ Hk; apply au_pool_select; auto. Qed.
 
   Lemma eu_pool_select_nd {b} n (v : P (S n)) σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |=L φ )> ->
     (exists i, <( {instr_pool nd_scheduler (S n) v (Some i) tt σ}, w |= φ EU ψ )>) ->
     <( {instr_pool nd_scheduler (S n) v None tt σ}, w |= φ EU ψ )>.
@@ -220,28 +220,28 @@ Section PoolSelectRR.
   Local Abbreviation P := (pool (stateE Σ) B).
 
   Lemma an_pool_select_rr {b} n (v : P (S n)) m σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |=L φ )> ->
     <( {instr_pool rr_scheduler (S n) v (Some (rr_pick n m)) (S m) σ}, w |= ψ )> ->
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |= φ AN ψ )>.
   Proof. intros Hφ Hk; apply an_pool_select; auto. Qed.
 
   Lemma en_pool_select_rr {b} n (v : P (S n)) m σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |=L φ )> ->
     <( {instr_pool rr_scheduler (S n) v (Some (rr_pick n m)) (S m) σ}, w |= ψ )> ->
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |= φ EN ψ )>.
   Proof. intros Hφ Hk; apply en_pool_select; auto; now exists Fin.F1. Qed.
 
   Lemma au_pool_select_rr {b} n (v : P (S n)) m σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |=L φ )> ->
     <( {instr_pool rr_scheduler (S n) v (Some (rr_pick n m)) (S m) σ}, w |= φ AU ψ )> ->
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |= φ AU ψ )>.
   Proof. intros Hφ Hk; apply au_pool_select; auto. Qed.
 
   Lemma eu_pool_select_rr {b} n (v : P (S n)) m σ w
-      (φ : ticllW Σ) (ψ : ticl_at (writerE Σ) (Σ * unit) b) :
+      (φ : ticllW Σ) (ψ : ticl (writerE Σ) (opt (Σ * unit) b)) :
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |=L φ )> ->
     <( {instr_pool rr_scheduler (S n) v (Some (rr_pick n m)) (S m) σ}, w |= φ EU ψ )> ->
     <( {instr_pool rr_scheduler (S n) v None m σ}, w |= φ EU ψ )>.

@@ -27,7 +27,7 @@ Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
   (** Stuck has no next step, independently of the target formula's mode. *)
-  Lemma an_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl_at E X b),
+  Lemma an_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl E (opt X b)),
       ~ <( {Stuck: ctree E B X}, w |= phi AN psi )>.
   Proof.
     intros * H; cdestruct H.
@@ -36,7 +36,7 @@ Section BasicLemmas.
 
   (** Hidden branching requires an actual transition from at least one branch. *)
   Lemma an_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Br c k}, w |=L phi )> ->
       (exists y, can_step (k y) w) ->
       (forall y t' w', |k y, w| ↦ |t', w'| -> <( t', w' |= psi )>) ->
@@ -50,7 +50,7 @@ Section BasicLemmas.
 
   (** Visible branching retains an explicit inhabitant to witness progress. *)
   Lemma an_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      (y: Y) w (phi: ticll E) (psi: ticl_at E X b),
+      (y: Y) w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {BrS c k}, w |= phi AN psi )> <->
         <( {BrS c k}, w |=L phi )>
         /\ (forall (y: Y), <( {k y}, w |= psi )>).
@@ -70,7 +70,7 @@ Section BasicLemmas.
 
   (** Visible step iff lemma for indexed next [AN]. *)
   Lemma an_step: forall {b: bool} (t: ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Step t}, w |= phi AN psi )> <->
         <( {Step t}, w |=L phi )> /\ <( t, w |= psi )>.
   Proof.
@@ -88,7 +88,7 @@ Section BasicLemmas.
 
   (** A visible event first asks its question from an active world. *)
   Lemma an_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       is_active w ->
       <( {Vis e k}, w |= phi AN psi )> <->
         <( {Vis e k}, w |=L phi )> /\ <( {Vis e k}, {Pas e} |= psi )>.
@@ -105,7 +105,7 @@ Section BasicLemmas.
   (** A visible event that asked then receives any answer; the result type is
       witnessed by an explicit inhabitant to guarantee progress. *)
   Lemma an_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (v: Y) (phi: ticll E) (psi: ticl_at E X b),
+      (v: Y) (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Vis e k}, {Pas e} |= phi AN psi )> <->
         <( {Vis e k}, {Pas e} |=L phi )> /\ (forall (v: Y), <( {k v}, {Act e v} |= psi )>).
   Proof.
@@ -119,7 +119,7 @@ Section BasicLemmas.
   Qed.
 
   (** Completion successors cannot satisfy a formula in either mode. *)
-  Lemma an_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl_at E X b),
+  Lemma an_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl E (opt X b)),
       ~ <( {Ret r: ctree E B X}, w |= phi AN psi )>.
   Proof.
     intros * H.

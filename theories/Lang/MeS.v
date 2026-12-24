@@ -199,7 +199,7 @@ Module ME.
 
   (** We lift the structural Ticl lemmas to the level of MeS programs. *)
   (** Bind lemmas *)
-  Lemma au_cprog_bind_r{X Y} {b : bool}: forall (h: CProg X) (k: X -> CProg Y) m w (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * Y) b) R,
+  Lemma au_cprog_bind_r{X Y} {b : bool}: forall (h: CProg X) (k: X -> CProg Y) m w (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * Y) b)) R,
       (forall r m w, R r m w -> <( {instr_cprog (k r) m}, w |= φ AU ψ )>) ->
       <( {instr_cprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
@@ -208,7 +208,7 @@ Module ME.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
-  Lemma au_cprog_bind_r_eq{X Y} {b : bool}: forall (h: CProg X) (k: X -> CProg Y) m w r w' m' (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * Y) b),
+  Lemma au_cprog_bind_r_eq{X Y} {b : bool}: forall (h: CProg X) (k: X -> CProg Y) m w r w' m' (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * Y) b)),
       <( {instr_cprog h m}, w |=R φ AU ret={(m', r)} w' )> ->
       <( {instr_cprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
@@ -217,7 +217,7 @@ Module ME.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.
   
-  Lemma au_sprog_bind_r{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m w (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * Y) b) R,
+  Lemma au_sprog_bind_r{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m w (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * Y) b)) R,
       (forall r m w, R r m w -> <( {instr_sprog (k r) m}, w |= φ AU ψ )>) ->
       <( {instr_sprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
@@ -226,7 +226,7 @@ Module ME.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
-  Lemma au_sprog_bind_r_eq{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m m' (r: X) w w' (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * Y) b),
+  Lemma au_sprog_bind_r_eq{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m m' (r: X) w w' (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * Y) b)),
       <( {instr_sprog h m}, w |=R φ AU ret={(m', r)} w' )> ->
       <( {instr_sprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
@@ -235,7 +235,7 @@ Module ME.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.  
   
-  Lemma an_sprog_bind_l{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m m' (r: X) w w' (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * Y) b),
+  Lemma an_sprog_bind_l{X Y} {b : bool}: forall (h: SProg X) (k: X -> SProg Y) m m' (r: X) w w' (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * Y) b)),
       <( {instr_sprog h m}, w |=R φ AN ret={(m', r)} w' )> ->
       <( {instr_sprog (k r) m'}, w' |= ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AN ψ )>.
@@ -245,7 +245,7 @@ Module ME.
   Qed.
 
   (** Branch lemmas *)
-  Lemma an_sprog_br{X} {suffix : bool}: forall (a b: SProg X) m w (φ : ticll (writerE SecObs)) (ψ : ticl_at (writerE SecObs) (St * X) suffix),
+  Lemma an_sprog_br{X} {suffix : bool}: forall (a b: SProg X) m w (φ : ticll (writerE SecObs)) (ψ : ticl (writerE SecObs) (opt (St * X) suffix)),
       <( {instr_sprog (SBr a b) m}, w |=L φ )> ->
       <( {instr_sprog a m}, w |= ψ )> ->
       <( {instr_sprog b m}, w |= ψ )> ->
@@ -258,14 +258,14 @@ Module ME.
   Qed.
 
   (** Call lemmas, call from [SProg] into the client [CProg]. *)
-  Lemma ticl_sprog_call{X} {b : bool}: forall (p: CProg X) m w (ψ : ticl_at (writerE SecObs) (St * X) b),
+  Lemma ticl_sprog_call{X} {b : bool}: forall (p: CProg X) m w (ψ : ticl (writerE SecObs) (opt (St * X) b)),
       <( {instr_cprog p m}, w |= ψ )> ->
       <( {instr_sprog (SCall p) m}, w |= ψ )>.
   Proof.
     unfold instr_sprog, instr_cprog; cbn; intros; eauto with ticl.
   Qed.
 
-  Lemma ticl_cprog_if{P Q X} {b : bool}: forall (c: {P} + {Q}) (t e: CProg X) m w (ψ : ticl_at (writerE SecObs) (St * X) b),
+  Lemma ticl_cprog_if{P Q X} {b : bool}: forall (c: {P} + {Q}) (t e: CProg X) m w (ψ : ticl (writerE SecObs) (opt (St * X) b)),
       match c with
       | left _ => <( {instr_cprog t m}, w |= ψ )>
       | right _ => <( {instr_cprog e m}, w |= ψ )>

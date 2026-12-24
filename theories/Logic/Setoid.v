@@ -254,13 +254,13 @@ End EquivSetoid.
 (** * Congruence with respect to TICL formulas *)
 (** [entails] preserves model equivalence at either formula mode. *)
 Global Add Parametric Morphism `{KS: KripkeSetoid M E B X meq}
-    (b : bool) (φ : ticl_at E X b) :
+    (b : bool) (φ : ticl E (opt X b)) :
   (entails X b φ)
        with signature (meq ==> eq ==> iff) as proper_entails_meq.
 Proof.
-  assert (Hall : forall b (p : ticl_at E X b),
+  assert (Hall : forall b (p : ticl E (opt X b)),
       Proper (meq ==> eq ==> iff) (entails X b p)).
-  { apply (@ticl_at_ind E X
+  { apply (@ticl_opt_ind E X
       (fun b p => Proper (meq ==> eq ==> iff) (entails X b p))).
     - intros p t t' Heq w w' <-; rewrite !ticl_now; reflexivity.
     - intros p t t' Heq w w' <-; rewrite !ticl_ret.
@@ -381,9 +381,9 @@ Section SameStep.
     - intros R HR; cbn; now apply same_step_enc.
   Qed.
 
-  Lemma entails_same_step: forall b (p: ticl_at E X b), same_step_closed ⟦p⟧.
+  Lemma entails_same_step: forall b (p: ticl E (opt X b)), same_step_closed ⟦p⟧.
   Proof.
-    apply (@ticl_at_ind E X (fun b p => same_step_closed (entails X b p))).
+    apply (@ticl_opt_ind E X (fun b p => same_step_closed (entails X b p))).
     - intros p t u w _ H; rewrite ticl_now in *; exact H.
     - intros p t u w Hss H; rewrite ticl_ret in *.
       destruct H as (x & Hp & Han); exists x; split; [exact Hp|].

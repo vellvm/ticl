@@ -212,7 +212,7 @@ Module ME.
     (** Sequence lemmas *)
     Lemma au_qprog_bind_r {X Y} {b : bool}:
       forall (h : CProg X) (k : X -> CProg Y) q q' (r : X) w w'
-        (φ : ticll (writerE T)) (ψ : ticl_at (writerE T) (Q * Y) b),
+        (φ : ticll (writerE T)) (ψ : ticl (writerE T) (opt (Q * Y) b)),
         <( {instr_prog h q}, w |=R φ AU ret= {(q', r)} w' )> ->
         <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
         <( {instr_prog (CBind h k) q}, w |= φ AU ψ )>.
@@ -224,7 +224,7 @@ Module ME.
     (** A first step, then until; the continuation takes over at the return. *)
     Lemma ax_qprog_bind_r_eq {X Y} {b : bool}:
       forall (h : CProg X) (k : X -> CProg Y) q q' (r : X) w w'
-        (φ : ticll (writerE T)) (ψ : ticl_at (writerE T) (Q * Y) b),
+        (φ : ticll (writerE T)) (ψ : ticl (writerE T) (opt (Q * Y) b)),
         <( {instr_prog h q}, w |=R AX (φ AU ret= {(q', r)} w') )> ->
         <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
         <( {instr_prog (CBind h k) q}, w |= AX (φ AU ψ) )>.
@@ -246,7 +246,7 @@ Module ME.
 
     (** Conditional lemmas *)
     Lemma equiv_ifsome_some {X} {b : bool}:
-      forall (k : X -> CProg unit) q (ψ : ticl_at (writerE T) (Q * unit) b) x w,
+      forall (k : X -> CProg unit) q (ψ : ticl (writerE T) (opt (Q * unit) b)) x w,
         <( {instr_prog (k x) q}, w |= ψ )> <->
         <( {instr_prog (CIfSome (Some x) k) q}, w |= ψ )>.
     Proof.

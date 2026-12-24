@@ -300,7 +300,7 @@ Section Entailment.
   Abbreviation MS X := (M E B X).
   Abbreviation MP X := (M E B X -> World E -> Prop).
 
-  Equations entails (X : Type) (b : bool) (p : ticl_at E X b) : MP X :=
+  Equations entails (X : Type) (b : bool) (p : ticl E (opt X b)) : MP X :=
   entails X false (CNow p) := fun _ w => p w /\ is_live w;
   entails X true (CRet p) := fun t w =>
     exists x, p x w /\
@@ -315,7 +315,7 @@ Section Entailment.
   entails X b (COr p r) := fun t w => entails X b p t w \/ entails X b r t w.
 
   (** One layer only: recursive children continue to use [entails]. *)
-  Equations entails_step (X : Type) (b : bool) (p : ticl_at E X b) : MP X :=
+  Equations entails_step (X : Type) (b : bool) (p : ticl E (opt X b)) : MP X :=
   entails_step X false (CNow p) := fun _ w => p w /\ is_live w;
   entails_step X true (CRet p) := fun t w =>
     exists x, p x w /\
@@ -329,10 +329,10 @@ Section Entailment.
   entails_step X b (CAnd p r) := fun t w => entails X b p t w /\ entails X b r t w;
   entails_step X b (COr p r) := fun t w => entails X b p t w \/ entails X b r t w.
 
-  Lemma unfold_entails : forall X b (p : ticl_at E X b) t w,
+  Lemma unfold_entails : forall X b (p : ticl E (opt X b)) t w,
       entails X b p t w = entails_step X b p t w.
   Proof.
-    intro X; apply (@ticl_at_ind E X
+    intro X; apply (@ticl_opt_ind E X
       (fun b p => forall t w, entails X b p t w = entails_step X b p t w));
       intros; try destruct q; reflexivity.
   Qed.
@@ -378,38 +378,38 @@ Lemma ticl_ret `{KMS : Kripke M E B} X : forall (t : M E B X) w (p : X -> World 
 Proof. intros; rewrite unfold_entails; reflexivity. Qed.
 #[global] Hint Resolve ticl_now ticl_pure ticl_act ticl_pas ticl_ret : ticl.
 
-Lemma ticl_an `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_an `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p AN r )> <-> <( t, w |=L p )> /\ can_step t w /\ forall t' w', ktrans t w t' w' -> <( t', w' |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
-Lemma ticl_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p EN r )> <-> <( t, w |=L p )> /\ exists t' w', ktrans t w t' w' /\ <( t', w' |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
-Lemma ticl_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p AU r )> <-> auc ⟦p⟧L ⟦r⟧ t w.
 Proof. destruct b; reflexivity. Qed.
 
-Lemma ticl_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p EU r )> <-> euc ⟦p⟧L ⟦r⟧ t w.
 Proof. destruct b; reflexivity. Qed.
 
-Lemma ticl_and `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl_at E X b),
+Lemma ticl_and `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl E (opt X b)),
   <( t, w |= p /\ r )> <-> <( t, w |= p )> /\ <( t, w |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
-Lemma ticl_or `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl_at E X b),
+Lemma ticl_or `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p r : ticl E (opt X b)),
   <( t, w |= p \/ r )> <-> <( t, w |= p )> \/ <( t, w |= r )>.
 Proof. destruct b; reflexivity. Qed.
 
 #[global] Hint Resolve ticl_an ticl_en : ticl.
-Lemma ticl_an_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_an_en `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p AN r )> -> <( t, w |= p EN r )>.
 Proof.
   intros * H; apply ticl_an in H as (Hp & (t' & w' & TR) & Hnext).
   apply ticl_en; split; [exact Hp | exists t', w'; auto].
 Qed.
-Lemma ticl_au_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_au_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p AU r )> -> <( t, w |= p EU r )>.
 Proof.
   intros * H; apply ticl_au in H; apply ticl_eu; induction H.
@@ -417,13 +417,13 @@ Proof.
   - destruct H as (Hp & _ & ?); destruct H0 as (_ & (t' & w' & TR) & IH).
     apply StepE; split; [exact Hp | exists t', w'; auto].
 Qed.
-Lemma ticl_an_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_an_au `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p AN r )> -> <( t, w |= p AU r )>.
 Proof.
   intros * H; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_au.
   apply StepA; split; [exact Hp | split; [exact Hs |]]; intros; apply MatchA; eauto.
 Qed.
-Lemma ticl_en_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl_at E X b),
+Lemma ticl_en_eu `{KMS : Kripke M E B} X b : forall (t : M E B X) w (p : ticll E) (r : ticl E (opt X b)),
   <( t, w |= p EN r )> -> <( t, w |= p EU r )>.
 Proof.
   intros * H; apply ticl_en in H as (Hp & t' & w' & TR & Hr); apply ticl_eu.
@@ -442,11 +442,11 @@ Lemma enc_is_live `{KMS : Kripke M E B} X : forall (t : M E B X) w p q,
   enc p q t w -> is_live w.
 Proof. intros * (_ & t' & w' & TR & _); now apply ktrans_is_live with t t' w'. Qed.
 #[global] Hint Resolve enc_is_live anc_is_live : ticl.
-Lemma ticl_is_live `{KMS : Kripke M E B} X : forall b (t : M E B X) w (p : ticl_at E X b),
+Lemma ticl_is_live `{KMS : Kripke M E B} X : forall b (t : M E B X) w (p : ticl E (opt X b)),
   <( t, w |= p )> -> is_live w.
 Proof.
-  assert (H : forall b (p : ticl_at E X b) (t : M E B X) w, entails X b p t w -> is_live w).
-  { apply (@ticl_at_ind E X (fun b p => forall t w, entails X b p t w -> is_live w)).
+  assert (H : forall b (p : ticl E (opt X b)) (t : M E B X) w, entails X b p t w -> is_live w).
+  { apply (@ticl_opt_ind E X (fun b p => forall t w, entails X b p t w -> is_live w)).
     - intros p t w H; apply ticl_now in H; tauto.
     - intros p t w H; apply ticl_ret in H as (x & _ & Hd & _); exact Hd.
     - intros b q p IHp r IHr t w H; destruct q.

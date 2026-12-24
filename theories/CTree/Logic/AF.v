@@ -26,7 +26,7 @@ Section BasicLemmas.
   Context {E B: Type -> Type} {X: Type}.
 
   (** Stuckness preserves precisely the indexed until target. *)
-  Lemma au_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl_at E X b),
+  Lemma au_stuck: forall {b: bool} w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Stuck: ctree E B X}, w |= psi )> <->
       <( {Stuck: ctree E B X}, w |= phi AU psi )>.
   Proof.
@@ -39,7 +39,7 @@ Section BasicLemmas.
   Qed.
 
   (** Return-until retains the target-or-next decomposition. *)
-  Lemma au_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl_at E X b),
+  Lemma au_ret: forall {b: bool} (r: X) w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Ret r: ctree E B X}, w |= psi \/ phi AN psi )> <->
       <( {Ret r: ctree E B X}, w |= phi AU psi )>.
   Proof.
@@ -67,7 +67,7 @@ Section BasicLemmas.
 
   (** Hidden branching requires actual transitions from its branches. *)
   Lemma au_br: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       <( {Br c k}, w |=L phi )> ->
       (exists y, can_step (k y) w) ->
       (forall y t' w', |k y, w| ↦ |t', w'| ->
@@ -79,7 +79,7 @@ Section BasicLemmas.
 
   (** Visible branching keeps an explicit inhabitant to witness progress. *)
   Lemma au_brS: forall {b: bool} {Y} (c: B Y) (k: Y -> ctree E B X)
-      (y: Y) w (phi: ticll E) (psi: ticl_at E X b),
+      (y: Y) w (phi: ticll E) (psi: ticl E (opt X b)),
       (<( {BrS c k}, w |= psi )> \/
          <( {BrS c k}, w |=L phi )> /\
            forall (y: Y), <( {k y}, w |= phi AU psi )>) <->
@@ -92,7 +92,7 @@ Section BasicLemmas.
 
   (** Visible step iff lemma for indexed until. *)
   Lemma au_step: forall {b: bool} (t: ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       (<( {Step t}, w |= psi )> \/
          <( {Step t}, w |=L phi )> /\ <( t, w |= phi AU psi )>) <->
       <( {Step t}, w |= phi AU psi )>.
@@ -104,7 +104,7 @@ Section BasicLemmas.
 
   (** Visible events first ask their question from an active world. *)
   Lemma au_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      w (phi: ticll E) (psi: ticl_at E X b),
+      w (phi: ticll E) (psi: ticl E (opt X b)),
       is_active w ->
       (<( {Vis e k}, w |= psi )> \/
          <( {Vis e k}, w |=L phi )> /\
@@ -119,7 +119,7 @@ Section BasicLemmas.
   (** Visible events that asked receive any answer; an explicit result
       inhabitant witnesses progress. *)
   Lemma au_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (_: Y) (phi: ticll E) (psi: ticl_at E X b),
+      (_: Y) (phi: ticll E) (psi: ticl E (opt X b)),
       (<( {Vis e k}, {Pas e} |= psi )> \/
          <( {Vis e k}, {Pas e} |=L phi )> /\
            forall (v: Y), <( {k v}, {Act e v} |= phi AU psi )>) <->
@@ -132,7 +132,7 @@ Section BasicLemmas.
 
   (** Helper version of [au_vis_ask] for [AF] = [T AU]. *)
   Lemma af_vis_ask: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      w (psi: ticl_at E X b),
+      w (psi: ticl E (opt X b)),
       is_active w ->
       <( {Vis e k}, w |= psi )> \/
          (is_live w /\
@@ -146,7 +146,7 @@ Section BasicLemmas.
 
   (** Helper version of [au_vis_rcv] for [AF] = [T AU]. *)
   Lemma af_vis_rcv: forall {b: bool} {Y} (e: E Y) (k: Y -> ctree E B X)
-      (_: Y) (psi: ticl_at E X b),
+      (_: Y) (psi: ticl E (opt X b)),
       <( {Vis e k}, {Pas e} |= psi )> \/
          (is_live (Pas e) /\ forall (v: Y),
            <( {k v}, {Act e v} |= AF psi )>) <->
