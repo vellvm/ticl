@@ -13,7 +13,7 @@
 (package
  (name rocq-ticl)
  (synopsis "Library for structural temporal logic proofs over coinductive trees.")
- (version 0.1)
+ (version 2.0.0)
  (depends
   (rocq-core (>= 9.3))
   (rocq-stdlib (>= 9.2))
