@@ -708,4 +708,28 @@ Section LogLemmas.
     is_active w -> <( k, {Observed s} |= EF psi )> ->
     <( {log s;; k}, w |= EF psi )>.
   Proof. intros; apply eu_log; auto; apply ticl_now; auto with ticl. Qed.
+
+  Lemma ag_log {X S} : forall (s : S) (k : ctreeW S B X) w (phi : ticll (writerE S)),
+    is_active w ->
+    <( {log s;; k}, w |=L phi )> ->
+    <( {log s;; k}, {Wait s} |=L phi )> ->
+    <( k, {Observed s} |=L AG phi )> ->
+    <( {log s;; k}, w |=L AG phi )>.
+  Proof.
+    intros * Hw Hp Hp' Hk.
+    apply ag_log_ask_iff; auto; split; auto.
+    apply ag_log_rcv_iff; split; auto.
+  Qed.
+
+  Lemma eg_log {X S} : forall (s : S) (k : ctreeW S B X) w (phi : ticll (writerE S)),
+    is_active w ->
+    <( {log s;; k}, w |=L phi )> ->
+    <( {log s;; k}, {Wait s} |=L phi )> ->
+    <( k, {Observed s} |=L EG phi )> ->
+    <( {log s;; k}, w |=L EG phi )>.
+  Proof.
+    intros * Hw Hp Hp' Hk.
+    apply eg_log_ask_iff; auto; split; auto.
+    apply eg_log_rcv_iff; split; auto.
+  Qed.
 End LogLemmas.

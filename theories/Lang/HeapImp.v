@@ -8,6 +8,7 @@ From Stdlib Require Import
 From ExtLib Require Import
   Structures.Maps
   Data.Map.FMapAList
+  Data.Nat
   Data.String.
 
 From TICL Require Import
@@ -50,6 +51,15 @@ Module HeapImp.
   Definition Store := alist string nat.
   Definition Heap := alist nat nat.
 
+  (** Heap cells are keyed by equality on addresses.  ExtLib declares a [RelDec]
+      instance for every order on [nat], and instance resolution would
+      otherwise key the heap by [ge]. *)
+  #[global] Instance Map_heap : Map nat nat Heap :=
+    @Map_alist nat (@eq nat) ExtLib.Data.Nat.RelDec_eq nat.
+  #[global] Instance MapOk_heap : MapOk (@eq nat) Map_heap :=
+    @MapLaws_alist nat (@eq nat) ExtLib.Data.Nat.RelDec_eq nat
+      ExtLib.Data.Nat.RelDecCorrect_eq _ _ _.
+
   Record Mem := { store: Store; heap: Heap }.
 
   Abbreviation memE := (stateE Mem).
@@ -66,6 +76,34 @@ Module HeapImp.
   (** Convenience: remove a heap cell, preserving the store *)
   Definition free_heap (a: nat) (mem: Mem) : Mem :=
     {| store := store mem; heap := remove a (heap mem) |}.
+
+  (** Heap map equations *)
+  Lemma heap_lookup_add_eq a (v : nat) (h : Heap) : lookup a (add a v h) = Some v.
+  Proof.
+    pose proof (mapsto_add_eq (R:=@eq nat) (V:=nat) h a v) as H.
+    now apply mapsto_lookup in H.
+  Qed.
+
+  Lemma heap_lookup_add_neq a b (v : nat) (h : Heap) :
+    b <> a -> lookup a (add b v h) = lookup a h.
+  Proof.
+    intros Hne.
+    destruct (lookup a (add b v h)) eqn:Hc;
+      destruct (lookup a h) eqn:Hr; rewrite ?mapsto_lookup in *.
+    - apply mapsto_add_neq with (R:=eq) in Hc; auto.
+      rewrite <- mapsto_lookup in *.
+      rewrite Hc in Hr; inv Hr; auto.
+    - apply mapsto_add_neq with (R:=eq) in Hc; auto.
+      rewrite <- mapsto_lookup in Hc.
+      rewrite Hc in Hr; inv Hr.
+    - rewrite mapsto_add_neq with (R:=eq) in Hr.
+      rewrite <- mapsto_lookup in Hr.
+      rewrite Hc in Hr; inv Hr.
+      apply Hne.
+    - reflexivity.
+      Unshelve.
+      all: try exact eq; typeclasses eauto.
+  Qed.
     
   (** * The syntax of HeapImp programs *)
   Inductive CExp :=
@@ -386,6 +424,98 @@ Module HeapImp.
     Local Abbreviation instr_prog := (@instr_prog B).
     Local Abbreviation instr_stateE := (@instr_stateE Mem B).
     Local Abbreviation log := (@log Mem B).
+
+    (** * Evaluation equations *)
+    (** Expressions and comparisons that return at once, and the commands built
+        from them, up to strong bisimulation. *)
+    Local Abbreviation RetW x := (Ret x : ctreeW Mem B _).
+
+    Lemma instr_exp_const z mem :
+      instr_exp (CConst z) mem ≅ RetW (mem, z).
+    Proof. unfold instr_exp, instr_stateE; cbn; apply interp_state_ret. Qed.
+
+    Lemma instr_exp_add a b mem x y :
+      instr_exp a mem ≃ RetW (mem, x) ->
+      instr_exp b mem ≃ RetW (mem, y) ->
+      instr_exp (CAdd a b) mem ≃ RetW (mem, x + y).
+    Proof.
+      unfold instr_exp, instr_stateE; cbn [cdenote_exp]; intros Ha Hb.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_bind, Hb, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_ret; reflexivity.
+    Qed.
+
+    Lemma instr_exp_heap_read a mem addr v :
+      instr_exp a mem ≃ RetW (mem, addr) ->
+      lookup addr (heap mem) = Some v ->
+      instr_exp (CHeapRead a) mem ≃ RetW (mem, v).
+    Proof.
+      unfold instr_exp, instr_stateE; cbn [cdenote_exp]; intros Ha Hl.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd h_heapimp].
+      rewrite interp_state_bind, interp_state_get, bind_ret_l; cbn [fst snd].
+      rewrite Hl, interp_state_ret; reflexivity.
+    Qed.
+
+    Lemma instr_comp_eq a b mem x y :
+      instr_exp a mem ≃ RetW (mem, x) ->
+      instr_exp b mem ≃ RetW (mem, y) ->
+      instr_comp (CEq a b) mem ≃ RetW (mem, Nat.eqb x y).
+    Proof.
+      unfold instr_comp, instr_exp, instr_stateE; cbn [cdenote_comp]; intros Ha Hb.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_bind, Hb, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_ret; reflexivity.
+    Qed.
+
+    Lemma instr_prog_var_write x a mem r :
+      instr_exp a mem ≃ RetW (mem, r) ->
+      instr_prog (CVarWrite x a) mem ≃
+      (log (update_store x r mem) ;; RetW (update_store x r mem, tt)).
+    Proof.
+      unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_bind, interp_state_get, bind_ret_l; cbn [fst snd].
+      apply interp_state_put.
+    Qed.
+
+    Lemma instr_prog_heap_write a v mem addr val :
+      instr_exp a mem ≃ RetW (mem, addr) ->
+      instr_exp v mem ≃ RetW (mem, val) ->
+      instr_prog (CHeapWrite a v) mem ≃
+      (log (update_heap addr val mem) ;; RetW (update_heap addr val mem, tt)).
+    Proof.
+      unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha Hv.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+      rewrite interp_state_bind, Hv, bind_ret_l; cbn [fst snd].
+      apply instr_heapimp_write.
+    Qed.
+
+    Lemma instr_prog_seq a b mem :
+      instr_prog (CSeq a b) mem ≅
+      ('(mem', _) <- instr_prog a mem ;; instr_prog b mem').
+    Proof.
+      unfold instr_prog, instr_stateE; cbn [cdenote_prog].
+      rewrite interp_state_bind; upto_bind_eq; intros [mem' []]; reflexivity.
+    Qed.
+
+    Lemma instr_prog_ite c t e mem (bv : bool) :
+      instr_comp c mem ≃ RetW (mem, bv) ->
+      instr_prog (CIf c t e) mem ≃ instr_prog (if bv then t else e) mem.
+    Proof.
+      unfold instr_prog, instr_comp, instr_stateE; cbn [cdenote_prog]; intros Hc.
+      rewrite interp_state_bind, Hc, bind_ret_l; cbn [fst snd].
+      destruct bv; reflexivity.
+    Qed.
+
+    Lemma instr_prog_heap_free a mem addr :
+      instr_exp a mem ≃ RetW (mem, addr) ->
+      instr_prog (CHeapFree a) mem ≃
+      (log (free_heap addr mem) ;; RetW (free_heap addr mem, tt)).
+    Proof.
+      unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha.
+      rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+      apply instr_heapimp_free.
+    Qed.
 
     (** Utility lemmas *)
     Lemma var_eq{X}: forall (p: ctreeW Mem B X) c v m,

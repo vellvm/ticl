@@ -775,4 +775,56 @@ Section IterLemmas.
           eapply ticl_is_live, ticl_eu, Heu.
   Qed.
 
+
+  (** A family whose members run a segment that returns the next member. The
+      analogue of [ag_iter] for trees that are not literally an [iter]. *)
+  Lemma ag_family_bind {X I} (T: I -> ctree E B X) (seg: I -> ctree E B I)
+    (R: I -> World E -> Prop) (φ ψ: ticll E) :
+    (forall i w, R i w -> T i ≃ (seg i >>= T)) ->
+    (forall (t: ctree E B X) w, <( t, w |=L φ AU ψ )> -> <( t, w |=L ψ )>) ->
+    (forall i w, R i w ->
+      <( {T i}, w |=L ψ )> /\
+      <( {seg i}, w |=R AX (φ AU ret {fun (j: I) (w': World E) => R j w'}) )>) ->
+    forall i w, R i w -> <( {T i}, w |=L AG ψ )>.
+  Proof.
+    intros Hshape Habs H i w HR.
+    generalize dependent i.
+    generalize dependent w.
+    coinduction RR CIH; intros.
+    rewrite (Hshape i w HR).
+    pose proof (H _ _ HR) as (Hψ & H').
+    rewrite (Hshape i w HR) in Hψ.
+    cdestruct H'.
+    split2.
+    - apply Hψ.
+    - destruct Hs as (k' & wk & TR).
+      apply can_step_bind_l with k' wk; auto with ticl.
+      specialize (H' _ _ TR).
+      now apply ticl_is_live in H'.
+    - intros t' w' TR.
+      apply ktrans_bind_inv in TR as
+          [(t0' & TR0 & Hd_ & Heq) | (x' & w0 & TRt0 & Hd & TRk)].
+      + rewrite Heq; clear Heq t'.
+        specialize (H' _ _ TR0); apply ticl_au in H'; clear TR0 Hd_.
+        induction H' as [u z Hr | u z Hstep IH].
+        * apply ret_same_step in Hr as (j & HR' & Hss).
+          eapply (agc_chain_same_step _ (entails_same_step false ψ) RR);
+            [apply same_step_sym, Hss |].
+          apply CIH; auto with ticl.
+        * pose proof Hstep as (Hpu & Hsu & Hnext); destruct IH as (_ & _ & IH).
+          apply (b_chain RR); split3.
+          -- apply Habs; apply (au_bind_r (b:=false)) with
+               (R:=fun (j: I) (w0: World E) => R j w0);
+               [apply ticl_au; now apply StepA |].
+             intros j z' HR'.
+             apply ticl_au, MatchA; now apply H.
+          -- destruct Hsu as (u' & z' & TR); apply can_step_bind_l with u' z'; [exact TR |].
+             eapply ticl_is_live, ticl_au, Hnext, TR.
+          -- intros v y TR; apply ktrans_bind_inv in TR as
+                 [(u' & TR & Hd' & Heq) | (x & wr & TR & Hd' & TRk)].
+             ++ rewrite Heq; apply IH, TR.
+             ++ specialize (Hnext _ _ TR); apply ticl_au, ticl_is_live in Hnext; inv Hd'; inv Hnext.
+      + specialize (H' _ _ TRt0) as HAN.
+        apply (au_stuck (b:=true)) in HAN; cdestruct HAN; exfalso; eapply can_step_stuck; eauto.
+  Qed.
 End IterLemmas.
