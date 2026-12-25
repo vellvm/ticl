@@ -44,6 +44,7 @@ Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 Local Open Scope heapimp_scope.
+Local Open Scope yield_scope.
 Local Open Scope string_scope.
 
 Section RingQueue.
@@ -51,15 +52,14 @@ Section RingQueue.
   Variables (base hd len : nat).
 
   Definition pop : YProg :=
-    YSeq (YVarWrite "x" (CHeapRead (CAdd (CConst base) (CHeapRead (CConst hd)))))
-         (YIf (CEq (CAdd (CHeapRead (CConst hd)) (CConst 1)) (CConst len))
-              (YHeapWrite (CConst hd) (CConst 0))
-              (YHeapWrite (CConst hd) (CAdd (CHeapRead (CConst hd)) (CConst 1)))).
+    <y{ "x" := !(base + !hd) ;;;
+        if !hd + 1 =? len then !hd := 0 else !hd := !hd + 1 }>.
 
   Definition worker : YProg :=
-    YWhile (CEq (CConst 0) (CConst 0)) (YSeq pop YYield).
+    <y{ while 0 =? 0 do pop ;;; yield done }>.
 
-  Definition shared_queue : YProg := YFork worker (YFork worker YSkip).
+  Definition shared_queue : YProg :=
+    <y{ fork worker in fork worker in skip }>.
 
   Local Abbreviation W := (ydenote (B:=B) worker).
   Local Abbreviation T := (thread memE B).
@@ -102,7 +102,7 @@ Section RingQueue.
   Proof.
     intros (Hlen & Hj & Hhd & Hcells & Hsep); unfold pop, popped.
     set (mem1 := update_store "x" (List.nth j vs 0) mem).
-    assert (Hhd1 : instr_exp (B:=B) (CHeapRead (CConst hd)) mem1 ≃
+    assert (Hhd1 : instr_exp (B:=B) <e{ !hd }> mem1 ≃
                    (Ret (mem1, j) : ctreeW Mem B (Mem * nat))).
     { eapply instr_exp_heap_read; [rewrite instr_exp_const; reflexivity | exact Hhd]. }
     rewrite yfocus_seq.
@@ -134,7 +134,7 @@ Section RingQueue.
     intros Hq.
     rewrite (instr_focus_equ sch n v i _ _ (symmetry (bind_ret_tt W)) st st eq_refl mem mem eq_refl).
     unfold worker at 1; rewrite yfocus_while.
-    assert (Hc : instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
+    assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
     { unfold instr_comp, instr_stateE; cbn.
       rewrite !bind_ret_l, interp_state_ret; reflexivity. }
     rewrite Hc, bind_ret_l.
@@ -150,10 +150,10 @@ Section RingQueue.
 
   Lemma comp_true mem (w : WorldW Mem) :
     is_live w ->
-    <( {instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem}, w |=R ret= {(mem, true)} w )>.
+    <( {instr_comp (B:=B) <b{ 0 =? 0 }> mem}, w |=R ret= {(mem, true)} w )>.
   Proof.
     intro Hl.
-    assert (Hc : instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem ≃
+    assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃
                  (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
     { unfold instr_comp, instr_stateE; cbn.
       rewrite !bind_ret_l, interp_state_ret; reflexivity. }

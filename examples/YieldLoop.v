@@ -35,20 +35,22 @@ Import CTreeNotations TiclNotations VectorNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
+Local Open Scope heapimp_scope.
+Local Open Scope yield_scope.
 
 Section YieldLoop.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
-  Definition spin : YProg := YWhile (CEq (CConst 0) (CConst 0)) YYield.
+  Definition spin : YProg := <y{ while 0 =? 0 do yield done }>.
 
   Lemma top_live {X} (t : ctreeW Mem B X) (w : WorldW Mem) : is_live w -> <( t, w |=L ⊤ )>.
   Proof. intro Hl; apply ticl_now; split; [exact I | exact Hl]. Qed.
 
   Lemma comp_true mem (w : WorldW Mem) :
     is_live w ->
-    <( {instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem}, w |=R ret= {(mem, true)} w )>.
+    <( {instr_comp (B:=B) <b{ 0 =? 0 }> mem}, w |=R ret= {(mem, true)} w )>.
   Proof.
     intro Hl.
-    assert (Hc : instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
+    assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
     { unfold instr_comp, instr_stateE; cbn. rewrite !bind_ret_l, interp_state_ret; reflexivity. }
     rewrite Hc; apply ret_ret; auto.
   Qed.
@@ -72,12 +74,11 @@ Section YieldLoop.
   (** One thread that sets a heap flag, yields, and exits once the flag is set. *)
   Variable a : nat.
   Definition setflag : YProg :=
-    YWhile (CEq (CHeapRead (CConst a)) (CConst 0))
-           (YSeq (YHeapWrite (CConst a) (CConst 1)) YYield).
+    <y{ while !a =? 0 do !a := 1 ;;; yield done }>.
 
   Lemma flag_comp mem x (w : WorldW Mem) :
     lookup a (heap mem) = Some x -> is_live w ->
-    <( {instr_comp (B:=B) (CEq (CHeapRead (CConst a)) (CConst 0)) mem}, w |=R
+    <( {instr_comp (B:=B) <b{ !a =? 0 }> mem}, w |=R
        ret= {(mem, Nat.eqb x 0)} w )>.
   Proof.
     intros Hl Hw.
