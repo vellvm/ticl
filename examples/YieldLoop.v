@@ -40,7 +40,7 @@ Local Open Scope yield_scope.
 
 Section YieldLoop.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
-  Definition spin : YProg := <y{ while 0 =? 0 do yield done }>.
+  Definition spin : YProg := <y{ while (0 =? 0) do yield done }>.
 
   Lemma top_live {X} (t : ctreeW Mem B X) (w : WorldW Mem) : is_live w -> <( t, w |=L ⊤ )>.
   Proof. intro Hl; apply ticl_now; split; [exact I | exact Hl]. Qed.
@@ -74,7 +74,7 @@ Section YieldLoop.
   (** One thread that sets a heap flag, yields, and exits once the flag is set. *)
   Variable a : nat.
   Definition setflag : YProg :=
-    <y{ while !a =? 0 do !a := 1 ;;; yield done }>.
+    <y{ while (!a =? 0) do !a := 1 ;;; yield done }>.
 
   Lemma flag_comp mem x (w : WorldW Mem) :
     lookup a (heap mem) = Some x -> is_live w ->

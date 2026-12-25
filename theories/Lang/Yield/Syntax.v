@@ -71,8 +71,10 @@ End Denotation.
 (** * Notations *)
 (** Statements in [<y{ ... }>]; operands, addresses and conditions use the
     [heapexp] and [heapcomp] grammars of [Lang.Exp], so [heapimp_scope] must be
-    open too.  [fork t1 in t2] starts [t1] in a new thread and goes on with [t2];
-    both threads then run whatever follows the fork. *)
+    open too.  A condition is a term or a comparison in parentheses:
+    [if c then ...], [while (0 =? 0) do ...].  [fork t1 in t2] starts [t1] in a
+    new thread and goes on with [t2]; both threads then run whatever follows the
+    fork. *)
 Declare Scope yield_scope.
 Declare Custom Entry yprog.
 Notation "'<y{' p '}>'" := p (at level 0, p custom yprog at level 95) : yield_scope.
@@ -88,13 +90,13 @@ Notation "'!' a ':=' v" := (YHeapWrite a v)
 Notation "'free' a" := (YHeapFree a)
   (in custom yprog at level 89, a custom heapexp at level 95) : yield_scope.
 Notation "'if' c 'then' t 'else' e" :=
-  (YIf c t e) (in custom yprog at level 89, c custom heapcomp at level 95,
+  (YIf c t e) (in custom yprog at level 89, c custom heapcomp at level 0,
     t custom yprog at level 99, e custom yprog at level 99) : yield_scope.
 Notation "'if' c 'then' t 'done'" :=
-  (YIf c t YSkip) (in custom yprog at level 89, c custom heapcomp at level 95,
+  (YIf c t YSkip) (in custom yprog at level 89, c custom heapcomp at level 0,
     t custom yprog at level 99) : yield_scope.
 Notation "'while' c 'do' b 'done'" :=
-  (YWhile c b) (in custom yprog at level 89, c custom heapcomp at level 95,
+  (YWhile c b) (in custom yprog at level 89, c custom heapcomp at level 0,
     b custom yprog at level 99) : yield_scope.
 Notation "'skip'" := YSkip (in custom yprog at level 0) : yield_scope.
 Notation "'yield'" := YYield (in custom yprog at level 0) : yield_scope.

@@ -29,6 +29,8 @@ Import CTreeNotations TiclNotations VectorNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
+Local Open Scope heapimp_scope.
+Local Open Scope yield_scope.
 
 (** * Structural temporal lemmas for Yield *)
 (** Every lemma is about a pool [v] whose slot [i] is running [ydenote s ;; k]:
@@ -61,18 +63,18 @@ Section Rules.
   (** ** Formula-generic rules for the silent constructs *)
   Lemma ticl_yprog_skip {b} n (v : P (S n)) i (k : T) st mem w (p : F b) :
     <( {instr_focus sch v i k st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |= p )>.
   Proof. now rewrite yfocus_skip. Qed.
 
   Lemma ticl_yprog_seq {b} n (v : P (S n)) i a c (k : T) st mem w (p : F b) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |= p )>.
   Proof. now rewrite yfocus_seq. Qed.
 
   Lemma ticl_yprog_ite {b} n (v : P (S n)) i c t e (k : T) st mem w (bv : bool) (p : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |= p )>.
   Proof.
     intros Hc Hk; rewrite yfocus_ite.
     eapply ticl_bind_ret_eq; [exact Hc | exact Hk].
@@ -80,8 +82,8 @@ Section Rules.
 
   Lemma ticl_yprog_while_true {b} n (v : P (S n)) i c t (k : T) st mem w (p : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |= p )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= p )>.
   Proof.
     intros Hc Hk; rewrite yfocus_while.
     eapply ticl_bind_ret_eq; [exact Hc | exact Hk].
@@ -90,7 +92,7 @@ Section Rules.
   Lemma ticl_yprog_while_false {b} n (v : P (S n)) i c t (k : T) st mem w (p : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= p )>.
   Proof.
     intros Hc Hk; rewrite yfocus_while.
     eapply ticl_bind_ret_eq; [exact Hc | exact Hk].
@@ -98,7 +100,7 @@ Section Rules.
 
   Lemma ticl_yprog_fork {b} n (v : P (S n)) i t1 t2 (k : T) st mem w (p : F b) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |= p )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |= p )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |= p )>.
   Proof. now rewrite yfocus_fork. Qed.
 
   Lemma ticl_yfocus_guard {b} n (v : P (S n)) i (t : T) st mem w (p : F b) :
@@ -111,74 +113,74 @@ Section Rules.
   Lemma an_yprog_skip {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i k st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_skip (b:=b)). Qed.
 
   Lemma au_yprog_skip {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i k st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_skip (b:=b)). Qed.
 
   Lemma ag_yprog_skip n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch v i k st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_skip (b:=false)). Qed.
 
   Lemma en_yprog_skip {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i k st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_skip (b:=b)). Qed.
 
   Lemma eu_yprog_skip {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i k st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_skip (b:=b)). Qed.
 
   Lemma eg_yprog_skip n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch v i k st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote YSkip ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_skip (b:=false)). Qed.
 
   (** Sequencing *)
   Lemma an_yprog_seq {b} n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_seq (b:=b)). Qed.
 
   Lemma au_yprog_seq {b} n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_seq (b:=b)). Qed.
 
   Lemma ag_yprog_seq n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_seq (b:=false)). Qed.
 
   Lemma en_yprog_seq {b} n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_seq (b:=b)). Qed.
 
   Lemma eu_yprog_seq {b} n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_seq (b:=b)). Qed.
 
   Lemma eg_yprog_seq n (v : P (S n)) i a c (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_seq (b:=false)). Qed.
 
   (** Conditional *)
@@ -186,85 +188,85 @@ Section Rules.
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_ite (b:=b)). Qed.
 
   Lemma au_yprog_ite {b} n (v : P (S n)) i c t e (k : T) st mem w (bv : bool)
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_ite (b:=b)). Qed.
 
   Lemma ag_yprog_ite n (v : P (S n)) i c t e (k : T) st mem w (bv : bool)
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_ite (b:=false)). Qed.
 
   Lemma en_yprog_ite {b} n (v : P (S n)) i c t e (k : T) st mem w (bv : bool)
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_ite (b:=b)). Qed.
 
   Lemma eu_yprog_ite {b} n (v : P (S n)) i c t e (k : T) st mem w (bv : bool)
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_ite (b:=b)). Qed.
 
   Lemma eg_yprog_ite n (v : P (S n)) i c t e (k : T) st mem w (bv : bool)
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> ->
     <( {instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_ite (b:=false)). Qed.
 
   (** Loop: one more iteration *)
   Lemma an_yprog_while_true {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |= φ AN ψ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_while_true (b:=b)). Qed.
 
   Lemma au_yprog_while_true {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |= φ AU ψ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_while_true (b:=b)). Qed.
 
   Lemma ag_yprog_while_true n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |=L AG φ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_while_true (b:=false)). Qed.
 
   Lemma en_yprog_while_true {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |= φ EN ψ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_while_true (b:=b)). Qed.
 
   Lemma eu_yprog_while_true {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |= φ EU ψ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_while_true (b:=b)). Qed.
 
   Lemma eg_yprog_while_true n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> ->
-    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote (YWhile c t) ;; k)) st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote t ;; Guard (ydenote <y{ while c do t done }> ;; k)) st mem}, w |=L EG φ )> ->
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_while_true (b:=false)). Qed.
 
   (** Loop: exit *)
@@ -272,79 +274,79 @@ Section Rules.
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_while_false (b:=b)). Qed.
 
   Lemma au_yprog_while_false {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_while_false (b:=b)). Qed.
 
   Lemma ag_yprog_while_false n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_while_false (b:=false)). Qed.
 
   Lemma en_yprog_while_false {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_while_false (b:=b)). Qed.
 
   Lemma eu_yprog_while_false {b} n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_while_false (b:=b)). Qed.
 
   Lemma eg_yprog_while_false n (v : P (S n)) i c t (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_comp c mem}, w |=R ret= {(mem, false)} w )> ->
     <( {instr_focus sch v i k st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YWhile c t) ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ while c do t done }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_while_false (b:=false)). Qed.
 
   (** [fork] *)
   Lemma an_yprog_fork {b} n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |= φ AN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |= φ AN ψ )>.
   Proof. apply (ticl_yprog_fork (b:=b)). Qed.
 
   Lemma au_yprog_fork {b} n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |= φ AU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |= φ AU ψ )>.
   Proof. apply (ticl_yprog_fork (b:=b)). Qed.
 
   Lemma ag_yprog_fork n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |=L AG φ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |=L AG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |=L AG φ )>.
   Proof. apply (ticl_yprog_fork (b:=false)). Qed.
 
   Lemma en_yprog_fork {b} n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |= φ EN ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |= φ EN ψ )>.
   Proof. apply (ticl_yprog_fork (b:=b)). Qed.
 
   Lemma eu_yprog_fork {b} n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |= φ EU ψ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |= φ EU ψ )>.
   Proof. apply (ticl_yprog_fork (b:=b)). Qed.
 
   Lemma eg_yprog_fork n (v : P (S n)) i t1 t2 (k : T) st mem w
       (φ : ticllW Mem) :
     <( {instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem}, w |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |=L EG φ )>.
+    <( {instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_fork (b:=false)). Qed.
 
   (** ** Memory writes *)
@@ -356,7 +358,7 @@ Section Rules.
   Lemma an_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -373,7 +375,7 @@ Section Rules.
   Lemma au_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -390,7 +392,7 @@ Section Rules.
   Lemma ag_yprog_var_write n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -407,7 +409,7 @@ Section Rules.
   Lemma en_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -424,7 +426,7 @@ Section Rules.
   Lemma eu_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -441,7 +443,7 @@ Section Rules.
   Lemma eg_yprog_var_write n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -459,7 +461,7 @@ Section Rules.
   Lemma an_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -478,7 +480,7 @@ Section Rules.
   Lemma au_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -497,7 +499,7 @@ Section Rules.
   Lemma ag_yprog_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -516,7 +518,7 @@ Section Rules.
   Lemma en_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -535,7 +537,7 @@ Section Rules.
   Lemma eu_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -554,7 +556,7 @@ Section Rules.
   Lemma eg_yprog_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -574,7 +576,7 @@ Section Rules.
   Lemma an_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -591,7 +593,7 @@ Section Rules.
   Lemma au_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -608,7 +610,7 @@ Section Rules.
   Lemma ag_yprog_heap_free n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -625,7 +627,7 @@ Section Rules.
   Lemma en_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -642,7 +644,7 @@ Section Rules.
   Lemma eu_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -659,7 +661,7 @@ Section Rules.
   Lemma eg_yprog_heap_free n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -677,7 +679,7 @@ Section Rules.
   (** The thread parks its continuation and the policy selects the next slot. *)
   Lemma an_yprog_yield {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (forall a, <( {picked n (v @ i := k) st mem a}, w |= ψ )>) ->
     <( t, w |= φ AN ψ )>.
@@ -685,7 +687,7 @@ Section Rules.
 
   Lemma au_yprog_yield {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (forall a, <( {picked n (v @ i := k) st mem a}, w |= φ AU ψ )>) ->
     <( t, w |= φ AU ψ )>.
@@ -693,7 +695,7 @@ Section Rules.
 
   Lemma ag_yprog_yield n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (forall a, <( {picked n (v @ i := k) st mem a}, w |=L AG φ )>) ->
     <( t, w |=L AG φ )>.
@@ -701,7 +703,7 @@ Section Rules.
 
   Lemma en_yprog_yield {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (exists a, <( {picked n (v @ i := k) st mem a}, w |= ψ )>) ->
     <( t, w |= φ EN ψ )>.
@@ -709,7 +711,7 @@ Section Rules.
 
   Lemma eu_yprog_yield {b} n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (exists a, <( {picked n (v @ i := k) st mem a}, w |= φ EU ψ )>) ->
     <( t, w |= φ EU ψ )>.
@@ -717,7 +719,7 @@ Section Rules.
 
   Lemma eg_yprog_yield n (v : P (S n)) i (k : T) st mem w
       (φ : ticllW Mem) :
-    let t := instr_focus sch v i (ydenote YYield ;; k) st mem in
+    let t := instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem in
     <( t, w |=L φ )> ->
     (exists a, <( {picked n (v @ i := k) st mem a}, w |=L EG φ )>) ->
     <( t, w |=L EG φ )>.
@@ -781,12 +783,12 @@ Section Rules.
 
   (** ** Loops: measure and invariant *)
   (** A loop head is a pool whose focused slot is about to test the condition
-      of [YWhile c t], with [k] to run after the loop.  The body may yield and
+      of [<y{ while c do t done }>], with [k] to run after the loop.  The body may yield and
       fork, so the invariant and the measure range over whole loop heads: the
       pool, the focused slot, the policy state, the memory and the world.  The
-      body is run in front of the next loop head, [Guard (ydenote (YWhile c t) ;; k)],
+      body is run in front of the next loop head, [Guard (ydenote <y{ while c do t done }> ;; k)],
       and its premise assumes the goal at the loop heads it may reach. *)
-  Local Abbreviation wloop c t k := (ydenote (B:=B) (YWhile c t) ;; k).
+  Local Abbreviation wloop c t k := (ydenote (B:=B) <y{ while c do t done }> ;; k).
 
   (** Termination: every iteration reaches the goal or a smaller loop head. *)
   Theorem au_yprog_while {b} c t (k : T) (φ : ticllW Mem) (ψ : F b)

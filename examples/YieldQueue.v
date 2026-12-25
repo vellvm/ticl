@@ -53,10 +53,10 @@ Section RingQueue.
 
   Definition pop : YProg :=
     <y{ "x" := !(base + !hd) ;;;
-        if !hd + 1 =? len then !hd := 0 else !hd := !hd + 1 }>.
+        if (!hd + 1 =? len) then !hd := 0 else !hd := !hd + 1 }>.
 
   Definition worker : YProg :=
-    <y{ while 0 =? 0 do pop ;;; yield done }>.
+    <y{ while (0 =? 0) do pop ;;; yield done }>.
 
   Definition shared_queue : YProg :=
     <y{ fork worker in fork worker in skip }>.
