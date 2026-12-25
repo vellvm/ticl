@@ -1,13 +1,14 @@
 From Stdlib Require Import Fin Vector Strings.String.
 From TICL Require Import
   CTree.Core
+  CTree.Interp.State.Mod
+  CTree.Events.Heap
   CTree.Events.State
   CTree.Events.Writer
   CTree.Events.Yield
-  CTree.Interp.State.Mod
   CTree.Interp.Yield.Mod
   CTree.Interp.Yield.Pool
-  Lang.HeapImp
+  Lang.Exp.Syntax
   Utils.Vectors.
 
 Generalizable All Variables.
@@ -16,24 +17,22 @@ Import CTreeNotations VectorNotations.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 
-(** * Yield: HeapImp with cooperative threads *)
+(** * Yield: cooperative threads over [Lang.Exp] *)
 (** The statement syntax of the [ctrees] Yield example ([examples/Yield/Lang.v]):
-    sequencing, conditionals, loops, [fork] and [yield].  Memory is HeapImp's:
-    a statement is either one of those or a HeapImp command, and expressions
-    and comparisons are HeapImp's.  Threads interleave only at [YYield] and at
-    thread exit, so a HeapImp command runs without interruption. *)
-Export HeapImp.
-
+    sequencing, conditionals, loops, [fork] and [yield], with the memory
+    statements of a store and a heap.  Expressions, comparisons and the memory
+    model are those of [Lang.Exp].  Threads interleave only at [YYield] and at
+    thread exit, so every other statement runs without interruption. *)
 Inductive YProg :=
-| YAtom (p : CProg)
+| YVarWrite (x : string) (v : CExp)
+| YHeapWrite (a v : CExp)
+| YHeapFree (a : CExp)
 | YSeq (l r : YProg)
 | YIf (c : CComp) (t e : YProg)
 | YWhile (c : CComp) (b : YProg)
 | YSkip
 | YFork (t1 t2 : YProg)
 | YYield.
-
-Coercion YAtom : CProg >-> YProg.
 
 Section Denotation.
   Context {B : Type -> Type}.
@@ -42,7 +41,13 @@ Section Denotation.
       go on with whatever follows the fork. *)
   Fixpoint ydenote (s : YProg) : thread memE B :=
     match s with
-    | YAtom p => lift_thread (cdenote_prog p)
+    | YVarWrite x e =>
+        lift_thread (v <- cdenote_exp e ;; m <- get ;; put (update_store x v m))
+    | YHeapWrite a v =>
+        lift_thread (addr <- cdenote_exp a ;; val <- cdenote_exp v ;;
+                     h_heapimp _ (HWrite addr val))
+    | YHeapFree a =>
+        lift_thread (addr <- cdenote_exp a ;; h_heapimp _ (HFree addr))
     | YSeq l r => ydenote l ;; ydenote r
     | YIf c t e =>
         bv <- lift_thread (cdenote_comp c) ;;
@@ -70,8 +75,12 @@ Notation "'<y{' p '}>'" := p (at level 0, p custom yprog at level 95) : yield_sc
 Notation "( x )" := x (in custom yprog, x at level 99) : yield_scope.
 Notation "{ x }" := x (in custom yprog at level 0, x constr) : yield_scope.
 Notation "x" := x (in custom yprog at level 0, x constr at level 0) : yield_scope.
-Notation "'[' p ']'" := (YAtom p)
-  (in custom yprog at level 0, p custom heapprog at level 95) : yield_scope.
+Notation "x ':=' c" := (YVarWrite x c)
+  (in custom yprog at level 0, x constr at level 0,
+    c custom heapexp at level 95, no associativity) : yield_scope.
+Notation "'!' a ':=' v" := (YHeapWrite a v)
+  (in custom yprog at level 0, a custom heapexp at level 0,
+    v custom heapexp at level 95, no associativity) : yield_scope.
 Notation "'if' c 'then' t 'else' e" :=
   (YIf c t e) (in custom yprog at level 89,
     c constr, t custom yprog at level 99, e custom yprog at level 99) : yield_scope.
@@ -93,6 +102,7 @@ Section Equations.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
   Local Abbreviation T := (thread memE B).
   Local Abbreviation P := (pool memE B).
+  Local Abbreviation instr_exp := (@instr_exp B).
 
   Lemma ydenote_while c b :
     ydenote (B:=B) (YWhile c b) ≅
@@ -125,10 +135,52 @@ Section Equations.
     instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem.
   Proof. cbn [ydenote]; now rewrite bind_bind. Qed.
 
-  Lemma yfocus_atom n (v : P (S n)) i p (k : T) st mem :
-    instr_focus sch v i (ydenote (YAtom p) ;; k) st mem ≃
-    ('(mem', _) <- instr_prog p mem ;; instr_focus sch v i k st mem').
-  Proof. cbn [ydenote]; apply instr_focus_prefix. Qed.
+  (** A statement that logs one memory update and goes on in the new memory. *)
+  Lemma yfocus_log n (v : P (S n)) i (t0 : ctree memE B unit) (k : T) st mem mem' :
+    instr_stateE t0 mem ≃ (log mem' ;; Ret (mem', tt) : ctreeW Mem B (Mem * unit)) ->
+    instr_focus sch v i (lift_thread t0 ;; k) st mem ≃
+    (log mem' ;; instr_focus sch v i k st mem').
+  Proof.
+    intros Ht; rewrite instr_focus_prefix, Ht, bind_bind.
+    apply sbisim_clo_bind_eq; intros [].
+    rewrite bind_ret_l; reflexivity.
+  Qed.
+
+  Lemma yfocus_var_write n (v : P (S n)) i x a r (k : T) st mem :
+    instr_exp a mem ≃ (Ret (mem, r) : ctreeW Mem B (Mem * nat)) ->
+    instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem ≃
+    (log (update_store x r mem) ;; instr_focus sch v i k st (update_store x r mem)).
+  Proof.
+    unfold instr_exp, instr_stateE; intros Ha; cbn [ydenote].
+    apply yfocus_log; unfold instr_stateE.
+    rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+    rewrite interp_state_bind, interp_state_get, bind_ret_l; cbn [fst snd].
+    apply interp_state_put.
+  Qed.
+
+  Lemma yfocus_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem :
+    instr_exp ae mem ≃ (Ret (mem, addr) : ctreeW Mem B (Mem * nat)) ->
+    instr_exp ve mem ≃ (Ret (mem, val) : ctreeW Mem B (Mem * nat)) ->
+    instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem ≃
+    (log (update_heap addr val mem) ;; instr_focus sch v i k st (update_heap addr val mem)).
+  Proof.
+    unfold instr_exp, instr_stateE; intros Ha Hv; cbn [ydenote].
+    apply yfocus_log; unfold instr_stateE.
+    rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+    rewrite interp_state_bind, Hv, bind_ret_l; cbn [fst snd].
+    apply instr_heapimp_write.
+  Qed.
+
+  Lemma yfocus_heap_free n (v : P (S n)) i ae addr (k : T) st mem :
+    instr_exp ae mem ≃ (Ret (mem, addr) : ctreeW Mem B (Mem * nat)) ->
+    instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem ≃
+    (log (free_heap addr mem) ;; instr_focus sch v i k st (free_heap addr mem)).
+  Proof.
+    unfold instr_exp, instr_stateE; intros Ha; cbn [ydenote].
+    apply yfocus_log; unfold instr_stateE.
+    rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
+    apply instr_heapimp_free.
+  Qed.
 
   Lemma yfocus_ite n (v : P (S n)) i c t e (k : T) st mem :
     instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem ≃

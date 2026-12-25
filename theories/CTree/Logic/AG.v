@@ -144,3 +144,65 @@ Proof.
                      | [(? & ? & ? & ? & _ & _ & TR & _) | (? & _ & TR & _)]]];
     eapply spin_is_stuck; exact TR.
 Qed.
+
+(** * Finite unfoldings of [AG] *)
+(** [ag_upto φ n]: [φ] holds now and for [n] more steps along every path.
+    [AG φ] is the limit of its unfoldings, which reduces an invariance proof to
+    an induction on [n] over plain formulas. *)
+Fixpoint ag_upto {E : Type -> Type} (φ : ticll E) (n : nat) : ticll E :=
+  match n with
+  | 0 => φ
+  | S n => <( φ AN {ag_upto φ n} )>
+  end.
+
+Section AgUpto.
+  Context {E B: Type -> Type} {X: Type}.
+
+  Lemma ag_upto_now (φ : ticll E) n : forall (t: ctree E B X) w,
+      <( t, w |=L {ag_upto φ n} )> -> <( t, w |=L φ )>.
+  Proof.
+    destruct n; cbn [ag_upto]; intros t w H; [exact H |].
+    now apply (ticl_an X false) in H as (H & _).
+  Qed.
+
+  Lemma ag_upto_le (φ : ticll E) n : forall (t: ctree E B X) w,
+      <( t, w |=L {ag_upto φ (S n)} )> -> <( t, w |=L {ag_upto φ n} )>.
+  Proof.
+    induction n as [|n IH]; intros t w H.
+    - now apply ag_upto_now in H.
+    - cbn [ag_upto] in H |- *.
+      apply (ticl_an X false) in H as (Hφ & Hs & Hn).
+      apply (ticl_an X false); split; [exact Hφ | split; [exact Hs |]].
+      intros t' w' TR; apply IH, Hn, TR.
+  Qed.
+
+  Lemma ag_upto_ag (φ : ticll E) : forall (t: ctree E B X) w,
+      (forall n, <( t, w |=L {ag_upto φ n} )>) -> <( t, w |=L AG φ )>.
+  Proof.
+    setoid_rewrite unfold_entails_ag.
+    coinduction R CIH; intros t w H.
+    pose proof (H 1) as H1; cbn [ag_upto] in H1.
+    apply (ticl_an X false) in H1 as (Hφ & Hs & _).
+    split; [exact Hφ | split; [exact Hs |]].
+    intros t' w' TR; apply CIH; intro n.
+    pose proof (H (S n)) as Hn; cbn [ag_upto] in Hn.
+    apply (ticl_an X false) in Hn as (_ & _ & Hn); apply Hn, TR.
+  Qed.
+
+  (** A formula that absorbs a [φ]-prefix does so at every unfolding. *)
+  Lemma au_ag_upto (φ ψ : ticll E) n :
+    (forall (u: ctree E B X) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
+    forall (t: ctree E B X) w,
+      <( t, w |=L φ AU {ag_upto ψ n} )> -> <( t, w |=L {ag_upto ψ n} )>.
+  Proof.
+    intros Hidem; destruct n as [|n]; [exact Hidem |].
+    intros t w H.
+    apply (ticl_au X false) in H; induction H as [t w H | t w Hau (_ & Hs & IH)].
+    - exact H.
+    - cbn [ag_upto]; apply (ticl_an X false); split; [| split; [exact Hs |]].
+      + apply Hidem, (ticl_au X false).
+        eapply auc_mono_r; [| apply StepA; exact Hau].
+        intros u z; apply (ag_upto_now ψ (S n)).
+      + intros t' w' TR; apply ag_upto_le, IH, TR.
+  Qed.
+End AgUpto.

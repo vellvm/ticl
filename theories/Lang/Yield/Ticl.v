@@ -1,4 +1,4 @@
-From Stdlib Require Import Fin Vector Strings.String.
+From Stdlib Require Import Fin Vector Strings.String Arith.Wf_nat.
 From TICL Require Import
   CTree.Core
   CTree.Events.State
@@ -19,8 +19,8 @@ From TICL Require Import
   CTree.Logic.State
   CTree.Logic.Yield
   Logic.Core
-  Lang.HeapImp
-  Lang.Yield.Lang
+  Lang.Exp.Syntax
+  Lang.Yield.Syntax
   Utils.Vectors.
 
 Generalizable All Variables.
@@ -38,13 +38,14 @@ Local Open Scope fin_vector_scope.
     - [skip], sequencing, conditionals, loop unrolling and [fork] take no step:
       their six lemmas are instances of one rule for an arbitrary formula
       ([ticl_yprog_*]).
-    - A HeapImp command runs to completion in the focused thread
-      ([*_yprog_atom]); a memory write is two steps, the request and the
-      acknowledgement of its log ([*_yprog_var_write], [*_yprog_heap_write],
-      [*_yprog_heap_free]).
+    - A memory write is two steps, the request and the acknowledgement of its
+      log ([*_yprog_var_write], [*_yprog_heap_write], [*_yprog_heap_free]).
     - [yield] and thread exit hand the pool to the scheduling policy, which
       takes one silent step to each of its alternatives: all of them for the
-      [A] modalities, one of them for the [E] modalities. *)
+      [A] modalities, one of them for the [E] modalities.
+    - A loop is unrolled ([*_yprog_while_true], [*_yprog_while_false]), or
+      proved by a decreasing measure ([au_yprog_while]) or an invariant
+      ([ag_yprog_while]) over the loop heads of the pool. *)
 Section Rules.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
   Local Abbreviation T := (thread memE B).
@@ -52,7 +53,6 @@ Section Rules.
   Local Abbreviation F b := (ticl (writerE Mem) (opt (Mem * unit) b)).
   Local Abbreviation instr_exp := (@instr_exp B).
   Local Abbreviation instr_comp := (@instr_comp B).
-  Local Abbreviation instr_prog := (@instr_prog B).
   (** The pool after the policy takes alternative [a]. *)
   Local Abbreviation picked n v st mem a :=
     (instr_pool sch (S n) v (Some (fst (sched_pick sch n st a)))
@@ -347,176 +347,16 @@ Section Rules.
     <( {instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem}, w |=L EG φ )>.
   Proof. apply (ticl_yprog_fork (b:=false)). Qed.
 
-  (** ** Atomic HeapImp commands *)
-  Lemma ticll_yprog_atom_l n (v : P (S n)) i p (k : T) st mem w (φ : ticllW Mem) :
-    <( {instr_prog p mem}, w |=L φ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |=L φ )>.
-  Proof. intros Hp; rewrite yfocus_atom; now apply ticll_bind_l. Qed.
-
-  Lemma ticl_yprog_atom_ret {b} n (v : P (S n)) i p (k : T) st mem mem' w w' (ψ : F b) :
-    <( {instr_prog p mem}, w |=R ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |= ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= ψ )>.
-  Proof.
-    intros Hp Hk; rewrite yfocus_atom.
-    eapply ticl_bind_ret_eq; [exact Hp | exact Hk].
-  Qed.
-
-  (** A command that returns at once takes no step. *)
-  Lemma an_yprog_atom {b} n (v : P (S n)) i p (k : T) st mem mem' w w'
-      (φ : ticllW Mem) (ψ : F b) :
-    <( {instr_prog p mem}, w |=R ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |= φ AN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= φ AN ψ )>.
-  Proof. apply (ticl_yprog_atom_ret (b:=b)). Qed.
-
-  Lemma en_yprog_atom {b} n (v : P (S n)) i p (k : T) st mem mem' w w'
-      (φ : ticllW Mem) (ψ : F b) :
-    <( {instr_prog p mem}, w |=R ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |= φ EN ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= φ EN ψ )>.
-  Proof. apply (ticl_yprog_atom_ret (b:=b)). Qed.
-
-  Lemma au_yprog_atom {b} n (v : P (S n)) i p (k : T) st mem mem' w w'
-      (φ : ticllW Mem) (ψ : F b) :
-    <( {instr_prog p mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |= φ AU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= φ AU ψ )>.
-  Proof.
-    intros Hp Hk; rewrite yfocus_atom.
-    eapply (au_bind_r_eq (b:=b)); [exact Hp | exact Hk].
-  Qed.
-
-  Lemma eu_yprog_atom {b} n (v : P (S n)) i p (k : T) st mem mem' w w'
-      (φ : ticllW Mem) (ψ : F b) :
-    <( {instr_prog p mem}, w |=R φ EU ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |= φ EU ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= φ EU ψ )>.
-  Proof.
-    intros Hp Hk; rewrite yfocus_atom.
-    eapply (eu_bind_r_eq (b:=b)); [exact Hp | exact Hk].
-  Qed.
-
-  Lemma ag_yprog_atom n (v : P (S n)) i p (k : T) st mem mem' w w' (φ ψ : ticllW Mem) :
-    (forall (u : ctreeW Mem B (Mem * unit)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
-    <( {instr_prog p mem}, w |=R φ AU ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |=L AG ψ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |=L AG ψ )>.
-  Proof.
-    intros Hidem Hp Hk; rewrite yfocus_atom.
-    eapply ag_bind_r with (φ:=φ); [exact Hidem | exact Hp |].
-    intros [m u] z [[= <- <-] <-]; exact Hk.
-  Qed.
-
-  Lemma eg_yprog_atom n (v : P (S n)) i p (k : T) st mem mem' w w' (φ : ticllW Mem) :
-    <( {instr_prog p mem}, w |=R φ EU ret= {(mem', tt)} w' )> ->
-    <( {instr_focus sch v i k st mem'}, w' |=L EG φ )> ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |=L EG φ )>.
-  Proof.
-    intros Hp Hk; rewrite yfocus_atom.
-    eapply eg_bind_r_eq; [exact Hp | exact Hk].
-  Qed.
-
-  (** General postcondition, for HeapImp's loop rules. *)
-  Lemma au_yprog_atom_post {b} n (v : P (S n)) i p (k : T) st mem w
-      (φ : ticllW Mem) (ψ : F b) (R : Mem * unit -> WorldW Mem -> Prop) :
-    <( {instr_prog p mem}, w |=R φ AU ret R )> ->
-    (forall mem' w', R (mem', tt) w' -> <( {instr_focus sch v i k st mem'}, w' |= φ AU ψ )>) ->
-    <( {instr_focus sch v i (ydenote (YAtom p) ;; k) st mem}, w |= φ AU ψ )>.
-  Proof.
-    intros Hp Hk; rewrite yfocus_atom.
-    eapply (au_bind_r (b:=b)); [exact Hp |].
-    intros [m []] z HR; now apply Hk.
-  Qed.
-
-  (** ** Loops inside a HeapImp command *)
-  (** A [while] loop whose body neither yields nor forks is a HeapImp loop, so
-      HeapImp's variant and invariant rules apply to it in any pool. *)
-  Theorem aul_yprog_while_atom n (v : P (S n)) i (k : T) st mem (t : CProg) Ri f c
-      (φ ψ : ticllW Mem) :
-    Ri mem ->
-    <( {instr_comp c mem}, {Observed mem} |=R ret= {(mem, true)} {Observed mem} )> ->
-    (forall mem,
-        Ri mem ->
-        exists (b : bool),
-          <( {instr_comp c mem}, {Observed mem} |=R ret= {(mem, b)} {Observed mem} )> /\
-          if b then
-            <( {instr_prog t mem}, {Observed mem} |=L φ AU ψ )> \/
-            <( {instr_prog t mem}, {Observed mem} |=R
-               φ AU ret {fun '(mem', _) w' =>
-                           w' = Observed mem' /\ Ri mem' /\ (f mem' < f mem)%nat} )>
-          else
-            <( {Ret (mem, inr unit tt) : ctreeW Mem B (Mem * (unit + unit))},
-               {Observed mem} |=L ψ )>) ->
-    <( {instr_focus sch v i (ydenote (YAtom (CWhile c t)) ;; k) st mem},
-       {Observed mem} |=L φ AU ψ )>.
-  Proof. intros; apply ticll_yprog_atom_l; eapply aul_cprog_while; eauto. Qed.
-
-  Theorem au_yprog_while_atom {b} n (v : P (S n)) i (k : T) st mem (t : CProg) Ri f c
-      (φ : ticllW Mem) (ψ : F b) bv :
-    Ri mem ->
-    <( {instr_comp c mem}, {Observed mem} |=R ret= {(mem, bv)} {Observed mem} )> ->
-    (forall mem,
-        Ri mem ->
-        exists (b' : bool),
-          <( {instr_comp c mem}, {Observed mem} |=R ret= {(mem, b')} {Observed mem} )> /\
-          if b' then
-            <( {instr_prog t mem}, {Observed mem} |=R
-               φ AU ret {fun '(mem', _) w' =>
-                           w' = Observed mem' /\ Ri mem' /\ (f mem' < f mem)%nat} )>
-          else
-            <( {instr_focus sch v i k st mem}, {Observed mem} |= φ AU ψ )>) ->
-    <( {instr_focus sch v i (ydenote (YAtom (CWhile c t)) ;; k) st mem},
-       {Observed mem} |= φ AU ψ )>.
-  Proof.
-    intros HR Hc H.
-    eapply au_yprog_atom_post with
-      (R:=fun '(m, _) (w' : WorldW Mem) =>
-            w' = Observed m /\
-            <( {instr_focus sch v i k st m}, {Observed m} |= φ AU ψ )>).
-    - eapply aur_cprog_while_termination with (Ri:=Ri) (f:=f); eauto.
-      intros m Hm; destruct (H m Hm) as (b' & Hb' & Hbody); exists b'; split; auto.
-      destruct b'; auto.
-      apply ret_ret; [constructor | split; auto].
-    - intros mem' w' [-> Hk]; exact Hk.
-  Qed.
-
-  Theorem ag_yprog_while_atom n (v : P (S n)) i (k : T) st c (t : CProg)
-      (R : Mem -> Prop) mem (φ ψ : ticllW Mem) :
-    R mem ->
-    (forall (u : ctreeW Mem B (Mem * unit)) w, <( u, w |=L φ AU ψ )> -> <( u, w |=L ψ )>) ->
-    (forall mem,
-        R mem ->
-        <( {instr_prog (CWhile c t) mem}, {Observed mem} |=L ψ )> /\
-        <( {instr_comp c mem}, {Observed mem} |=R ret= {(mem, true)} {Observed mem} )> /\
-        <( {instr_prog t mem}, {Observed mem} |=R
-           AX (φ AU ret {fun '(mem', _) w' => w' = Observed mem' /\ R mem'}) )>) ->
-    <( {instr_focus sch v i (ydenote (YAtom (CWhile c t)) ;; k) st mem},
-       {Observed mem} |=L AG ψ )>.
-  Proof. intros; apply ticll_yprog_atom_l; eapply ag_cprog_while; eauto. Qed.
-
   (** ** Memory writes *)
   (** A write evaluates its operands at once, logs the new memory and goes on
-      in it.  The side conditions on the prefix formula are stated on the
-      writing pool itself, before and after the log is requested. *)
+      in it ([yfocus_var_write], [yfocus_heap_write], [yfocus_heap_free]).  The
+      side conditions on the prefix formula are stated on the writing pool
+      itself, before and after the log is requested. *)
   (** Variable write [x := a] *)
-  Lemma yfocus_var_write n (v : P (S n)) i x a r (k : T) st mem w :
-    <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
-    is_active w ->
-    instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem ≃
-    (log (update_store x r mem) ;; instr_focus sch v i k st (update_store x r mem)).
-  Proof.
-    intros Ha Hw; rewrite yfocus_atom.
-    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
-    rewrite (instr_prog_var_write _ _ _ _ Ha), bind_bind.
-    apply sbisim_clo_bind_eq; intros [].
-    rewrite bind_ret_l; reflexivity.
-  Qed.
-
   Lemma an_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -525,14 +365,15 @@ Section Rules.
     <( t, w |= φ AN (φ' AN ψ) )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply (an_log (b:=b)).
   Qed.
 
   Lemma au_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -541,14 +382,15 @@ Section Rules.
     <( t, w |= φ AU ψ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply (au_log (b:=b)).
   Qed.
 
   Lemma ag_yprog_var_write n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -557,14 +399,15 @@ Section Rules.
     <( t, w |=L AG φ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply ag_log.
   Qed.
 
   Lemma en_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -573,14 +416,15 @@ Section Rules.
     <( t, w |= φ EN (φ' EN ψ) )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply (en_log (b:=b)).
   Qed.
 
   Lemma eu_yprog_var_write {b} n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -589,14 +433,15 @@ Section Rules.
     <( t, w |= φ EU ψ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply (eu_log (b:=b)).
   Qed.
 
   Lemma eg_yprog_var_write n (v : P (S n)) i x a r (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_store x r mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CVarWrite x a)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem in
     <( {instr_exp a mem}, w |=R ret= {(mem, r)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -605,30 +450,16 @@ Section Rules.
     <( t, w |=L EG φ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_var_write _ _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_var_write sch _ _ _ _ _ _ _ _ _ Ha).
     now apply eg_log.
   Qed.
 
   (** Heap write [!a := v] *)
-  Lemma yfocus_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem w :
-    <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
-    <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
-    is_active w ->
-    instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem ≃
-    (log (update_heap addr val mem) ;; instr_focus sch v i k st (update_heap addr val mem)).
-  Proof.
-    intros Ha Hv Hw; rewrite yfocus_atom.
-    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
-    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
-    rewrite (instr_prog_heap_write _ _ _ _ _ Ha Hv), bind_bind.
-    apply sbisim_clo_bind_eq; intros [].
-    rewrite bind_ret_l; reflexivity.
-  Qed.
-
   Lemma an_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -638,14 +469,16 @@ Section Rules.
     <( t, w |= φ AN (φ' AN ψ) )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply (an_log (b:=b)).
   Qed.
 
   Lemma au_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -655,14 +488,16 @@ Section Rules.
     <( t, w |= φ AU ψ )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply (au_log (b:=b)).
   Qed.
 
   Lemma ag_yprog_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -672,14 +507,16 @@ Section Rules.
     <( t, w |=L AG φ )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply ag_log.
   Qed.
 
   Lemma en_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -689,14 +526,16 @@ Section Rules.
     <( t, w |= φ EN (φ' EN ψ) )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply (en_log (b:=b)).
   Qed.
 
   Lemma eu_yprog_heap_write {b} n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -706,14 +545,16 @@ Section Rules.
     <( t, w |= φ EU ψ )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply (eu_log (b:=b)).
   Qed.
 
   Lemma eg_yprog_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := update_heap addr val mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapWrite ae ve)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     <( {instr_exp ve mem}, w |=R ret= {(mem, val)} w )> ->
     is_active w ->
@@ -723,28 +564,17 @@ Section Rules.
     <( t, w |=L EG φ )>.
   Proof.
     intros mem' t Ha Hv Hw; subst t mem'.
-    rewrite (yfocus_heap_write _ _ _ _ _ _ _ _ _ _ _ Ha Hv Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    apply ret_sbisim in Hv as (z & [<- _] & Hv); auto.
+    rewrite (yfocus_heap_write sch _ _ _ _ _ _ _ _ _ _ Ha Hv).
     now apply eg_log.
   Qed.
 
   (** Heap free *)
-  Lemma yfocus_heap_free n (v : P (S n)) i ae addr (k : T) st mem w :
-    <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
-    is_active w ->
-    instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem ≃
-    (log (free_heap addr mem) ;; instr_focus sch v i k st (free_heap addr mem)).
-  Proof.
-    intros Ha Hw; rewrite yfocus_atom.
-    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
-    rewrite (instr_prog_heap_free _ _ _ Ha), bind_bind.
-    apply sbisim_clo_bind_eq; intros [].
-    rewrite bind_ret_l; reflexivity.
-  Qed.
-
   Lemma an_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -753,14 +583,15 @@ Section Rules.
     <( t, w |= φ AN (φ' AN ψ) )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply (an_log (b:=b)).
   Qed.
 
   Lemma au_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -769,14 +600,15 @@ Section Rules.
     <( t, w |= φ AU ψ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply (au_log (b:=b)).
   Qed.
 
   Lemma ag_yprog_heap_free n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -785,14 +617,15 @@ Section Rules.
     <( t, w |=L AG φ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply ag_log.
   Qed.
 
   Lemma en_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ φ' : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -801,14 +634,15 @@ Section Rules.
     <( t, w |= φ EN (φ' EN ψ) )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply (en_log (b:=b)).
   Qed.
 
   Lemma eu_yprog_heap_free {b} n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) (ψ : F b) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -817,14 +651,15 @@ Section Rules.
     <( t, w |= φ EU ψ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply (eu_log (b:=b)).
   Qed.
 
   Lemma eg_yprog_heap_free n (v : P (S n)) i ae addr (k : T) st mem w
       (φ : ticllW Mem) :
     let mem' := free_heap addr mem in
-    let t := instr_focus sch v i (ydenote (YAtom (CHeapFree ae)) ;; k) st mem in
+    let t := instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem in
     <( {instr_exp ae mem}, w |=R ret= {(mem, addr)} w )> ->
     is_active w ->
     <( t, w |=L φ )> ->
@@ -833,7 +668,8 @@ Section Rules.
     <( t, w |=L EG φ )>.
   Proof.
     intros mem' t Ha Hw; subst t mem'.
-    rewrite (yfocus_heap_free _ _ _ _ _ _ _ _ _ Ha Hw).
+    apply ret_sbisim in Ha as (y & [<- _] & Ha); auto.
+    rewrite (yfocus_heap_free sch _ _ _ _ _ _ _ _ Ha).
     now apply eg_log.
   Qed.
 
@@ -942,5 +778,80 @@ Section Rules.
     (exists a, <( {picked n (v -- i) st mem a}, w |=L EG φ )>) ->
     <( t, w |=L EG φ )>.
   Proof. intros t; subst t; rewrite instr_focus_ret; apply eg_pool_select. Qed.
+
+  (** ** Loops: measure and invariant *)
+  (** A loop head is a pool whose focused slot is about to test the condition
+      of [YWhile c t], with [k] to run after the loop.  The body may yield and
+      fork, so the invariant and the measure range over whole loop heads: the
+      pool, the focused slot, the policy state, the memory and the world.  The
+      body is run in front of the next loop head, [Guard (ydenote (YWhile c t) ;; k)],
+      and its premise assumes the goal at the loop heads it may reach. *)
+  Local Abbreviation wloop c t k := (ydenote (B:=B) (YWhile c t) ;; k).
+
+  (** Termination: every iteration reaches the goal or a smaller loop head. *)
+  Theorem au_yprog_while {b} c t (k : T) (φ : ticllW Mem) (ψ : F b)
+      (Ri : forall n, P (S n) -> Fin.t (S n) -> sched_state sch -> Mem -> WorldW Mem -> Prop)
+      (f : forall n, P (S n) -> Fin.t (S n) -> sched_state sch -> Mem -> nat) :
+    (forall n (v : P (S n)) i st mem w,
+        Ri n v i st mem w ->
+        exists bv : bool,
+          <( {instr_comp c mem}, w |=R ret= {(mem, bv)} w )> /\
+          if bv then
+            (forall n' (v' : P (S n')) i' st' mem' w',
+                Ri n' v' i' st' mem' w' ->
+                (f n' v' i' st' mem' < f n v i st mem)%nat ->
+                <( {instr_focus sch v' i' (Guard (wloop c t k)) st' mem'}, w' |= φ AU ψ )>) ->
+            <( {instr_focus sch v i (ydenote t ;; Guard (wloop c t k)) st mem}, w |= φ AU ψ )>
+          else
+            <( {instr_focus sch v i k st mem}, w |= φ AU ψ )>) ->
+    forall n (v : P (S n)) i st mem w,
+      Ri n v i st mem w ->
+      <( {instr_focus sch v i (wloop c t k) st mem}, w |= φ AU ψ )>.
+  Proof.
+    intros H n v i st mem w HR.
+    remember (f n v i st mem) as m eqn:Hm.
+    revert n v i st mem w HR Hm.
+    induction m as [m IH] using (well_founded_induction lt_wf).
+    intros n v i st mem w HR ->.
+    destruct (H _ _ _ _ _ _ HR) as ([|] & Hc & Hb).
+    - eapply (ticl_yprog_while_true (b:=b)); [exact Hc |].
+      apply Hb; intros n' v' i' st' mem' w' HR' Hlt.
+      apply -> (ticl_yfocus_guard (b:=b)).
+      eapply IH; [exact Hlt | exact HR' | reflexivity].
+    - eapply (ticl_yprog_while_false (b:=b)); [exact Hc | exact Hb].
+  Qed.
+
+  (** Invariance of a loop that never exits.  The first premise is the one of
+      [ag_bind_r]: take [φ := ψ] for a state formula and [φ := ⊤] for
+      [ψ := AF χ].  The body takes a step and then reaches a loop head, stated
+      for an arbitrary goal [χ] assumed at the loop heads. *)
+  Theorem ag_yprog_while c t (k : T) (φ ψ : ticllW Mem)
+      (R : forall n, P (S n) -> Fin.t (S n) -> sched_state sch -> Mem -> WorldW Mem -> Prop) :
+    (forall (u : ctreeW Mem B (Mem * unit)) z, <( u, z |=L φ AU ψ )> -> <( u, z |=L ψ )>) ->
+    (forall n (v : P (S n)) i st mem w,
+        R n v i st mem w ->
+        <( {instr_focus sch v i (wloop c t k) st mem}, w |=L ψ )> /\
+        <( {instr_comp c mem}, w |=R ret= {(mem, true)} w )> /\
+        forall χ : ticllW Mem,
+          (forall n' (v' : P (S n')) i' st' mem' w',
+              R n' v' i' st' mem' w' ->
+              <( {instr_focus sch v' i' (Guard (wloop c t k)) st' mem'}, w' |=L χ )>) ->
+          <( {instr_focus sch v i (ydenote t ;; Guard (wloop c t k)) st mem}, w |=L AX (φ AU χ) )>) ->
+    forall n (v : P (S n)) i st mem w,
+      R n v i st mem w ->
+      <( {instr_focus sch v i (wloop c t k) st mem}, w |=L AG ψ )>.
+  Proof.
+    intros Hidem H n v i st mem w HR.
+    apply ag_upto_ag; intro m; revert n v i st mem w HR.
+    induction m as [|m IH]; intros n v i st mem w HR;
+      destruct (H _ _ _ _ _ _ HR) as (Hψ & Hc & Hbody); cbn [ag_upto]; [exact Hψ |].
+    assert (Hax : <( {instr_focus sch v i (wloop c t k) st mem}, w |=L AX (φ AU {ag_upto ψ m}) )>).
+    { eapply (ticl_yprog_while_true (b:=false)); [exact Hc |].
+      apply Hbody; intros n' v' i' st' mem' w' HR'.
+      apply -> (ticl_yfocus_guard (b:=false)); now apply IH. }
+    apply (ticl_an (Mem * unit) false) in Hax as (_ & Hs & Hnext).
+    apply (ticl_an (Mem * unit) false); split; [exact Hψ | split; [exact Hs |]].
+    intros t' w' TR; apply (au_ag_upto _ _ _ Hidem), Hnext, TR.
+  Qed.
 
 End Rules.

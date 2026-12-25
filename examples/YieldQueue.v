@@ -2,10 +2,10 @@ From Stdlib Require Import Fin Vector Strings.String Lia List Arith.PeanoNat Ari
 From ExtLib Require Import Structures.Maps Data.Map.FMapAList Data.String.
 From TICL Require Import
   CTree.Core
+  CTree.Interp.State.Mod
   CTree.Events.State
   CTree.Events.Writer
   CTree.Events.Yield
-  CTree.Interp.State.Mod
   CTree.Interp.Yield.Mod
   CTree.Interp.Yield.Pool
   CTree.Logic.Trans
@@ -18,15 +18,16 @@ From TICL Require Import
   CTree.Logic.Iter
   CTree.Logic.Yield
   Logic.Core
-  Lang.HeapImp
-  Lang.Yield.Lang
+  Lang.Exp.Syntax
+  Lang.Exp.Ticl
+  Lang.Yield.Syntax
   Lang.Yield.Ticl
   Utils.Maps
   Utils.Vectors.
 
 (** * A pool of workers popping from a ring queue in the heap
 
-    The queue is a ring buffer in HeapImp's heap: [len] payload cells starting
+    The queue is a ring buffer in the heap: [len] payload cells starting
     at [base] and one cell [hd] holding the index of the head.  A pop reads the
     head payload into the variable ["x"] and advances the index, wrapping at
     [len].  Each worker pops and yields forever.
@@ -35,7 +36,7 @@ From TICL Require Import
     always eventually pops that payload: [AG AF obs <p{ "x" =? nl }>].  No
     fairness is needed, because every worker's turn pops the head.  The proof
     cuts the run into turns ([ag_family_bind]): one selection followed by one
-    atomic pop. *)
+    pop, which no other thread can interrupt. *)
 Generalizable All Variables.
 
 Import CTreeNotations TiclNotations VectorNotations.
@@ -49,39 +50,20 @@ Section RingQueue.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
   Variables (base hd len : nat).
 
-  Definition pop : CProg :=
-    CSeq (CVarWrite "x" (CHeapRead (CAdd (CConst base) (CHeapRead (CConst hd)))))
-         (CIf (CEq (CAdd (CHeapRead (CConst hd)) (CConst 1)) (CConst len))
-              (CHeapWrite (CConst hd) (CConst 0))
-              (CHeapWrite (CConst hd) (CAdd (CHeapRead (CConst hd)) (CConst 1)))).
+  Definition pop : YProg :=
+    YSeq (YVarWrite "x" (CHeapRead (CAdd (CConst base) (CHeapRead (CConst hd)))))
+         (YIf (CEq (CAdd (CHeapRead (CConst hd)) (CConst 1)) (CConst len))
+              (YHeapWrite (CConst hd) (CConst 0))
+              (YHeapWrite (CConst hd) (CAdd (CHeapRead (CConst hd)) (CConst 1)))).
 
   Definition worker : YProg :=
-    YWhile (CEq (CConst 0) (CConst 0)) (YSeq (YAtom pop) YYield).
+    YWhile (CEq (CConst 0) (CConst 0)) (YSeq pop YYield).
 
   Definition shared_queue : YProg := YFork worker (YFork worker YSkip).
 
   Local Abbreviation W := (ydenote (B:=B) worker).
+  Local Abbreviation T := (thread memE B).
   Local Abbreviation P := (pool memE B).
-
-  Lemma worker_focus n (v : P (S n)) i st mem :
-    instr_focus sch v i W st mem ≃
-    ('(mem2, _) <- instr_prog (B:=B) pop mem ;;
-     instr_pool sch (S n) (v @ i := Guard W) None st mem2).
-  Proof.
-    rewrite (instr_focus_equ sch n v i _ _ (symmetry (bind_ret_tt W)) st st eq_refl mem mem eq_refl).
-    unfold worker at 1; rewrite yfocus_while.
-    assert (Hc : instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
-    { unfold instr_comp, instr_stateE; cbn.
-      rewrite !bind_ret_l, interp_state_ret; reflexivity. }
-    rewrite Hc, bind_ret_l.
-    rewrite yfocus_seq, yfocus_atom.
-    apply sbisim_clo_bind_eq; intros [mem2 []].
-    rewrite yfocus_yield.
-    assert (Hp : pool_equ (v @ i := Guard (W ;; Ret tt)) (v @ i := Guard W)).
-    { apply replace_pool_equ; [apply pool_equ_refl |].
-      apply guard_equ_node, bind_ret_tt. }
-    now rewrite (instr_pool_equ sch (S n) _ _ Hp None None eq_refl st st eq_refl mem2 mem2 eq_refl).
-  Qed.
 
   (** [vs] sits in cells [base .. base+len-1]; cell [hd] holds the head index [j]. *)
   Definition qrep (vs : list nat) (j : nat) (m : Mem) : Prop :=
@@ -106,52 +88,64 @@ Section RingQueue.
       intros d Hd; rewrite heap_lookup_add_neq by lia; now apply Hcells.
   Qed.
 
-  Lemma pop_equ vs j mem :
+  Lemma top_live {X} (t : ctreeW Mem B X) (w : WorldW Mem) :
+    is_live w -> <( t, w |=L ⊤ )>.
+  Proof. intro Hl; apply ticl_now; split; [exact I | exact Hl]. Qed.
+
+  (** A pop logs the new ["x"], then the new head, and goes on. *)
+  Lemma pop_focus n (v : P (S n)) i (k : T) st vs j mem :
     qrep vs j mem ->
-    instr_prog (B:=B) pop mem ≃
+    instr_focus sch v i (ydenote pop ;; k) st mem ≃
     (log (update_store "x" (List.nth j vs 0) mem) ;;
      log (popped vs j mem) ;;
-     (Ret (popped vs j mem, tt) : ctreeW Mem B (Mem * unit))).
+     instr_focus sch v i k st (popped vs j mem)).
   Proof.
     intros (Hlen & Hj & Hhd & Hcells & Hsep); unfold pop, popped.
     set (mem1 := update_store "x" (List.nth j vs 0) mem).
     assert (Hhd1 : instr_exp (B:=B) (CHeapRead (CConst hd)) mem1 ≃
                    (Ret (mem1, j) : ctreeW Mem B (Mem * nat))).
     { eapply instr_exp_heap_read; [rewrite instr_exp_const; reflexivity | exact Hhd]. }
-    rewrite instr_prog_seq.
-    rewrite (instr_prog_var_write "x" _ mem (List.nth j vs 0)).
+    rewrite yfocus_seq.
+    rewrite (yfocus_var_write sch n v i "x" _ (List.nth j vs 0)).
     2: { eapply instr_exp_heap_read.
          - apply instr_exp_add; [rewrite instr_exp_const; reflexivity |].
            eapply instr_exp_heap_read; [rewrite instr_exp_const; reflexivity | exact Hhd].
          - now apply Hcells. }
-    fold mem1; rewrite bind_bind.
-    apply sbisim_clo_bind_eq; intros [].
-    rewrite bind_ret_l.
-    rewrite (instr_prog_ite _ _ _ mem1 (Nat.eqb (j + 1) len)).
-    2: { apply instr_comp_eq;
-           [apply instr_exp_add; [exact Hhd1 | rewrite instr_exp_const; reflexivity]
-           | rewrite instr_exp_const; reflexivity]. }
+    fold mem1; apply sbisim_clo_bind_eq; intros [].
+    rewrite yfocus_ite.
+    rewrite (instr_comp_eq _ _ mem1 (j + 1) len), bind_ret_l.
+    2: { apply instr_exp_add; [exact Hhd1 | rewrite instr_exp_const; reflexivity]. }
+    2: { rewrite instr_exp_const; reflexivity. }
     unfold advance; destruct (Nat.eqb (j + 1) len).
-    - apply instr_prog_heap_write; rewrite instr_exp_const; reflexivity.
-    - apply instr_prog_heap_write;
+    - apply yfocus_heap_write; rewrite instr_exp_const; reflexivity.
+    - apply yfocus_heap_write;
         [rewrite instr_exp_const; reflexivity
         | apply instr_exp_add; [exact Hhd1 | rewrite instr_exp_const; reflexivity]].
   Qed.
 
-  Lemma top_live {X} (t : ctreeW Mem B X) (w : WorldW Mem) :
-    is_live w -> <( t, w |=L ⊤ )>.
-  Proof. intro Hl; apply ticl_now; split; [exact I | exact Hl]. Qed.
-
-  Lemma pop_spec vs j mem w :
+  (** A worker turn: one pop, then the worker parks behind the guard of its loop. *)
+  Lemma worker_focus n (v : P (S n)) i st vs j mem :
     qrep vs j mem ->
-    is_active w ->
-    <( {instr_prog (B:=B) pop mem}, w |=R
-       ⊤ AU ret= {(popped vs j mem, tt)} {Observed (popped vs j mem)} )>.
+    instr_focus sch v i W st mem ≃
+    (log (update_store "x" (List.nth j vs 0) mem) ;;
+     log (popped vs j mem) ;;
+     instr_pool sch (S n) (v @ i := Guard W) None st (popped vs j mem)).
   Proof.
-    intros Hq Hw; rewrite (pop_equ vs j mem Hq).
-    apply (au_log (b:=true)); auto using top_live with ticl.
-    apply (au_log (b:=true)); auto using top_live with ticl.
-    cleft; apply ret_ret; auto with ticl.
+    intros Hq.
+    rewrite (instr_focus_equ sch n v i _ _ (symmetry (bind_ret_tt W)) st st eq_refl mem mem eq_refl).
+    unfold worker at 1; rewrite yfocus_while.
+    assert (Hc : instr_comp (B:=B) (CEq (CConst 0) (CConst 0)) mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
+    { unfold instr_comp, instr_stateE; cbn.
+      rewrite !bind_ret_l, interp_state_ret; reflexivity. }
+    rewrite Hc, bind_ret_l.
+    rewrite yfocus_seq, (pop_focus _ _ _ _ _ _ _ _ Hq).
+    apply sbisim_clo_bind_eq; intros [].
+    apply sbisim_clo_bind_eq; intros [].
+    rewrite yfocus_yield.
+    assert (Hp : pool_equ (v @ i := Guard (W ;; Ret tt)) (v @ i := Guard W)).
+    { apply replace_pool_equ; [apply pool_equ_refl |].
+      apply guard_equ_node, bind_ret_tt. }
+    now rewrite (instr_pool_equ sch (S n) _ _ Hp None None eq_refl st st eq_refl _ _ eq_refl).
   Qed.
 
   Lemma comp_true mem (w : WorldW Mem) :
@@ -225,7 +219,9 @@ Section RingQueue.
       rewrite (instr_focus_equ sch n _ _ _ _ (symmetry (bind_ret_tt W)) _ _ eq_refl mem mem eq_refl).
       eapply (au_yprog_while_true sch (b:=false)); [apply comp_true; auto with ticl |].
       apply (au_yprog_seq sch (b:=false)).
-      eapply (au_yprog_atom sch (b:=false)); [apply pop_spec; eauto |].
+      rewrite (pop_focus _ _ _ _ _ _ _ _ Hq).
+      apply (au_log (b:=false)); auto using top_live with ticl.
+      apply (au_log (b:=false)); auto using top_live with ticl.
       rewrite yfocus_yield.
       rewrite (instr_pool_equ sch (S n) _ _ (wthreads_next g _) None None eq_refl _ _ eq_refl _ _ eq_refl).
       pose proof Hq as (Hlen & Hj & _).
@@ -246,35 +242,39 @@ Section RingQueue.
                end; lia.
     Qed.
 
-    (** The pool as a family: the pending guards, the policy state and the memory. *)
-    Local Abbreviation Idx := (Vector.t bool (S n) * sched_state sch * Mem)%type.
+    (** The pool as a family: the pending guards, the policy state, the memory
+        and the head index. *)
+    Local Abbreviation Idx := (Vector.t bool (S n) * sched_state sch * Mem * nat)%type.
 
     Definition wpool (x : Idx) : ctreeW Mem B (Mem * unit) :=
-      let '(g, st, mem) := x in instr_pool sch (S n) (wthreads g) None st mem.
+      let '(g, st, mem, _) := x in instr_pool sch (S n) (wthreads g) None st mem.
 
-    (** One turn: a selection, then one atomic pop by the selected worker. *)
+    (** One turn: a selection, then one pop by the selected worker. *)
     Definition wseg (x : Idx) : ctreeW Mem B Idx :=
-      let '(g, st, mem) := x in
+      let '(g, st, mem, j) := x in
       br_alts (sched_arity sch n st) (fun a =>
-        Step ('(mem2, _) <- instr_prog (B:=B) pop mem ;;
+        Step (log (update_store "x" (List.nth j vs 0) mem) ;;
+              log (popped vs j mem) ;;
               Ret (g @ fst (sched_pick sch n st a) := true,
-                   snd (sched_pick sch n st a), mem2))).
+                   snd (sched_pick sch n st a), popped vs j mem, advance j))).
 
     Definition winv (x : Idx) (w : WorldW Mem) : Prop :=
-      let '(g, st, mem) := x in (exists j, qrep vs j mem) /\ is_active w.
+      let '(g, st, mem, j) := x in qrep vs j mem /\ is_active w.
 
-    Lemma wpool_shape x : wpool x ≃ (wseg x >>= wpool).
+    Lemma wpool_shape x w : winv x w -> wpool x ≃ (wseg x >>= wpool).
     Proof.
-      destruct x as [[g st] mem]; cbn [wpool wseg].
+      destruct x as [[[g st] mem] j]; intros [Hq _]; cbn [wpool wseg].
       rewrite instr_pool_select, bind_br_alts.
       apply br_alts_sbisim; intro a.
       rewrite bind_step; apply sbisim_step.
-      rewrite (slot_focus _ _ _ mem (wthreads_slots g)), worker_focus, bind_bind.
-      apply sbisim_clo_bind_eq; intros [mem2 []].
+      rewrite (slot_focus _ _ _ mem (wthreads_slots g)), (worker_focus _ _ _ _ _ _ _ Hq), bind_bind.
+      apply sbisim_clo_bind_eq; intros [].
+      rewrite bind_bind.
+      apply sbisim_clo_bind_eq; intros [].
       rewrite bind_ret_l; cbn [wpool].
       assert (Hpool : pool_equ (wthreads g @ fst (sched_pick sch n st a) := Guard W)
                                (wthreads (g @ fst (sched_pick sch n st a) := true))).
-      { intro j; etransitivity; [| apply wthreads_next].
+      { intro q; etransitivity; [| apply wthreads_next].
         apply replace_pool_equ; [apply pool_equ_refl |].
         symmetry; apply guard_equ_node, bind_ret_tt. }
       now rewrite (instr_pool_equ sch (S n) _ _ Hpool None None eq_refl _ _ eq_refl _ _ eq_refl).
@@ -286,19 +286,19 @@ Section RingQueue.
          AG AF obs <p{ "x" =? nl }> )>.
     Proof.
       intros Hq Hw.
-      change (instr_pool sch (S n) (wthreads g) None st mem) with (wpool (g, st, mem)).
+      change (instr_pool sch (S n) (wthreads g) None st mem) with (wpool (g, st, mem, j)).
       apply ag_family_bind with (seg:=wseg) (R:=winv) (φ:=<( ⊤ )>).
-      - intros x _ _; apply wpool_shape.
+      - exact wpool_shape.
       - exact (proj2 (equiv_au_idem _ _)).
-      - clear Hq Hw g st mem j w; intros [[g st] mem] w ((j & Hq) & Hw); split.
+      - clear Hq Hw g st mem j w; intros [[[g st] mem] j] w (Hq & Hw); split.
         + eapply workers_af_pop; eauto.
         + cbn [wseg].
           apply (an_alts (b:=true)); [apply top_live; auto with ticl |]; intro a.
-          eapply (au_bind_r_eq (b:=true)); [apply pop_spec; eauto |].
+          apply (au_log (b:=true)); auto using top_live with ticl.
+          apply (au_log (b:=true)); auto using top_live with ticl.
           cleft; apply ret_ret; [constructor |].
-          split; [| constructor].
-          exists (advance j); now apply qrep_popped.
-      - split; [now exists j | exact Hw].
+          split; [now apply qrep_popped | constructor].
+      - split; [exact Hq | exact Hw].
     Qed.
   End Workers.
 
