@@ -89,6 +89,8 @@ Local Open Scope heapimp_scope.
 Local Open Scope string_scope.
 
 (** Program grammar *)
+(** A condition is a term or a comparison in parentheses: [if c then ...],
+    [while (0 <? "c") do ...]. *)
 Declare Custom Entry heapprog.
 Notation "'<{' p '}>'" := p (at level 0, p custom heapprog at level 95) : heapimp_scope.
 Notation "( x )" := x (in custom heapprog, x at level 99) : heapimp_scope.
@@ -102,15 +104,18 @@ Notation "'!' a ':=' v" := (CHeapWrite a v)
   (in custom heapprog at level 0, a custom heapexp at level 0,
     v custom heapexp at level 95, no associativity) : heapimp_scope.
 
+Notation "'free' a" := (CHeapFree a)
+  (in custom heapprog at level 89, a custom heapexp at level 95) : heapimp_scope.
+
 Notation "'if' c 'then' t 'else' e" :=
-  (CIf c t e) (in custom heapprog at level 89,
-    c constr, t custom heapprog at level 99, e custom heapprog at level 99) : heapimp_scope.
+  (CIf c t e) (in custom heapprog at level 89, c custom heapcomp at level 0,
+    t custom heapprog at level 99, e custom heapprog at level 99) : heapimp_scope.
 Notation "'if' c 'then' t 'done'" :=
-  (CIf c t CSkip) (in custom heapprog at level 89,
-    c constr, t custom heapprog at level 99) : heapimp_scope.
+  (CIf c t CSkip) (in custom heapprog at level 89, c custom heapcomp at level 0,
+    t custom heapprog at level 99) : heapimp_scope.
 Notation "'while' c 'do' b 'done'" :=
-  (CWhile c b) (in custom heapprog at level 89,
-    c constr, b custom heapprog at level 99) : heapimp_scope.
+  (CWhile c b) (in custom heapprog at level 89, c custom heapcomp at level 0,
+    b custom heapprog at level 99) : heapimp_scope.
 Notation "'skip'" :=
   (CSkip) (in custom heapprog at level 0) : heapimp_scope.
 Notation "t1 ;;; t2" := (CSeq t1 t2)

@@ -82,7 +82,7 @@ Section Lemmas.
       <( {log mem'}, w |=L φ )> ->
       <( {log mem'}, {Wait mem'} |=L φ )> ->
       <( {Ret (mem', tt): ctreeW Mem B (Mem * unit)}, {Observed mem'} |= ψ )> ->
-      <( {instr_prog (CHeapWrite ae ve) mem}, w |= φ AU ψ )>.
+      <( {instr_prog <{ !ae := ve }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_exp.
     intros; cbn.
@@ -105,7 +105,7 @@ Section Lemmas.
       <( {log mem'}, w |=L φ )> ->
       <( {log mem'}, {Wait mem'} |=L φ )> ->
       <( {Ret (mem', tt): ctreeW Mem B (Mem * unit)}, {Observed mem'} |= ψ )> ->
-      <( {instr_prog (CHeapFree ae) mem}, w |= φ AU ψ )>.
+      <( {instr_prog <{ free ae }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_exp.
     intros; cbn.
@@ -311,7 +311,7 @@ Section Lemmas.
       (forall (u: ctreeW Mem B (Mem * unit)) w, <( u, w |=L φ AU ψ )> -> <( u, w |=L ψ )>) ->
       (forall mem,
           R mem ->
-          <( {instr_prog <{while c do t done }> mem}, {Observed mem} |=L ψ )> /\
+          <( {instr_prog <{ while c do t done }> mem}, {Observed mem} |=L ψ )> /\
           <( {instr_comp c mem}, {Observed mem} |=R ret={(mem, true)} {Observed mem} )>  /\
           <( {instr_prog t mem}, {Observed mem} |=R AX (φ AU ret {fun '(mem', _) w' => w' = Observed mem' /\ R mem'}) )>) ->
     <( {instr_prog <{ while c do t done }> mem}, {Observed mem} |=L AG ψ )>.
@@ -320,7 +320,7 @@ Section Lemmas.
     intros; subst.
     eapply ag_state_iter with (φ:=φ) (R:=fun 'tt (mem : Mem) (w : WorldW Mem) =>
                                     w = Observed mem /\
-                                    entails (Mem * unit) false ψ (instr_prog <{while c do t done }> mem) w /\
+                                    entails (Mem * unit) false ψ (instr_prog <{ while c do t done }> mem) w /\
                                     entails (Mem * bool) true (CRet (fun y z => (mem, true) = y /\ w = z)) (instr_comp c mem) w /\
                                     entails (Mem * unit) true
                                       (Cx Q_A (CNow (fun _ => True))
