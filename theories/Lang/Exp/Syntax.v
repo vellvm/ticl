@@ -334,14 +334,14 @@ Section Equations.
   Local Abbreviation instr_stateE := (@instr_stateE Mem B).
   Local Abbreviation RetW x := (Ret x : ctreeW Mem B _).
 
-  Lemma instr_exp_const z mem :
-    instr_exp (CConst z) mem ≅ RetW (mem, z).
+  Lemma instr_exp_const (z : nat) mem :
+    instr_exp <e{ z }> mem ≅ RetW (mem, z).
   Proof. unfold instr_exp, instr_stateE; cbn; apply interp_state_ret. Qed.
 
   Lemma instr_exp_add a b mem x y :
     instr_exp a mem ≃ RetW (mem, x) ->
     instr_exp b mem ≃ RetW (mem, y) ->
-    instr_exp (CAdd a b) mem ≃ RetW (mem, x + y).
+    instr_exp <e{ a + b }> mem ≃ RetW (mem, x + y).
   Proof.
     unfold instr_exp, instr_stateE; cbn [cdenote_exp]; intros Ha Hb.
     rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
@@ -352,7 +352,7 @@ Section Equations.
   Lemma instr_exp_heap_read a mem addr v :
     instr_exp a mem ≃ RetW (mem, addr) ->
     lookup addr (heap mem) = Some v ->
-    instr_exp (CHeapRead a) mem ≃ RetW (mem, v).
+    instr_exp <e{ !a }> mem ≃ RetW (mem, v).
   Proof.
     unfold instr_exp, instr_stateE; cbn [cdenote_exp]; intros Ha Hl.
     rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd h_heapimp].
@@ -363,7 +363,7 @@ Section Equations.
   Lemma instr_comp_eq a b mem x y :
     instr_exp a mem ≃ RetW (mem, x) ->
     instr_exp b mem ≃ RetW (mem, y) ->
-    instr_comp (CEq a b) mem ≃ RetW (mem, Nat.eqb x y).
+    instr_comp <b{ a =? b }> mem ≃ RetW (mem, Nat.eqb x y).
   Proof.
     unfold instr_comp, instr_exp, instr_stateE; cbn [cdenote_comp]; intros Ha Hb.
     rewrite interp_state_bind, Ha, bind_ret_l; cbn [fst snd].
