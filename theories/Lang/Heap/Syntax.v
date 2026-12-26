@@ -134,7 +134,7 @@ Section Equations.
 
   Lemma instr_prog_var_write x a mem r :
     instr_exp a mem ≃ RetW (mem, r) ->
-    instr_prog (CVarWrite x a) mem ≃
+    instr_prog <{ x := a }> mem ≃
     (log (update_store x r mem) ;; RetW (update_store x r mem, tt)).
   Proof.
     unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha.
@@ -146,7 +146,7 @@ Section Equations.
   Lemma instr_prog_heap_write a v mem addr val :
     instr_exp a mem ≃ RetW (mem, addr) ->
     instr_exp v mem ≃ RetW (mem, val) ->
-    instr_prog (CHeapWrite a v) mem ≃
+    instr_prog <{ !a := v }> mem ≃
     (log (update_heap addr val mem) ;; RetW (update_heap addr val mem, tt)).
   Proof.
     unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha Hv.
@@ -156,7 +156,7 @@ Section Equations.
   Qed.
 
   Lemma instr_prog_seq a b mem :
-    instr_prog (CSeq a b) mem ≅
+    instr_prog <{ a ;;; b }> mem ≅
     ('(mem', _) <- instr_prog a mem ;; instr_prog b mem').
   Proof.
     unfold instr_prog, instr_stateE; cbn [cdenote_prog].
@@ -165,7 +165,7 @@ Section Equations.
 
   Lemma instr_prog_ite c t e mem (bv : bool) :
     instr_comp c mem ≃ RetW (mem, bv) ->
-    instr_prog (CIf c t e) mem ≃ instr_prog (if bv then t else e) mem.
+    instr_prog <{ if c then t else e }> mem ≃ instr_prog (if bv then t else e) mem.
   Proof.
     unfold instr_prog, instr_comp, instr_stateE; cbn [cdenote_prog]; intros Hc.
     rewrite interp_state_bind, Hc, bind_ret_l; cbn [fst snd].
@@ -174,7 +174,7 @@ Section Equations.
 
   Lemma instr_prog_heap_free a mem addr :
     instr_exp a mem ≃ RetW (mem, addr) ->
-    instr_prog (CHeapFree a) mem ≃
+    instr_prog <{ free a }> mem ≃
     (log (free_heap addr mem) ;; RetW (free_heap addr mem, tt)).
   Proof.
     unfold instr_prog, instr_exp, instr_stateE; cbn [cdenote_prog]; intros Ha.

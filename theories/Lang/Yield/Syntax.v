@@ -112,6 +112,9 @@ Proof.
   upto_bind_eq; intros []; reflexivity.
 Qed.
 
+Local Open Scope heapimp_scope.
+Local Open Scope yield_scope.
+
 (** * Thread equations *)
 Section Equations.
   Context {B : Type -> Type} {HB : Bn -< B} (sch : Scheduler).
@@ -120,9 +123,9 @@ Section Equations.
   Local Abbreviation instr_exp := (@instr_exp B).
 
   Lemma ydenote_while c b :
-    ydenote (B:=B) (YWhile c b) ≅
+    ydenote (B:=B) <y{ while c do b done }> ≅
     (cv <- lift_thread (cdenote_comp c) ;;
-     if cv then ydenote b ;; Guard (ydenote (YWhile c b)) else Ret tt).
+     if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }>) else Ret tt).
   Proof.
     cbn [ydenote]; rewrite unfold_iter at 1; rewrite bind_bind.
     upto_bind_eq; intros [|].
@@ -142,11 +145,11 @@ Section Equations.
   Qed.
 
   Lemma yfocus_skip n (v : P (S n)) i (k : T) st mem :
-    instr_focus sch v i (ydenote YSkip ;; k) st mem ≅ instr_focus sch v i k st mem.
+    instr_focus sch v i (ydenote <y{ skip }> ;; k) st mem ≅ instr_focus sch v i k st mem.
   Proof. cbn [ydenote]; now rewrite bind_ret_l. Qed.
 
   Lemma yfocus_seq n (v : P (S n)) i a c (k : T) st mem :
-    instr_focus sch v i (ydenote (YSeq a c) ;; k) st mem ≅
+    instr_focus sch v i (ydenote <y{ a ;;; c }> ;; k) st mem ≅
     instr_focus sch v i (ydenote a ;; (ydenote c ;; k)) st mem.
   Proof. cbn [ydenote]; now rewrite bind_bind. Qed.
 
@@ -163,7 +166,7 @@ Section Equations.
 
   Lemma yfocus_var_write n (v : P (S n)) i x a r (k : T) st mem :
     instr_exp a mem ≃ (Ret (mem, r) : ctreeW Mem B (Mem * nat)) ->
-    instr_focus sch v i (ydenote (YVarWrite x a) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ x := a }> ;; k) st mem ≃
     (log (update_store x r mem) ;; instr_focus sch v i k st (update_store x r mem)).
   Proof.
     unfold instr_exp, instr_stateE; intros Ha; cbn [ydenote].
@@ -176,7 +179,7 @@ Section Equations.
   Lemma yfocus_heap_write n (v : P (S n)) i ae ve addr val (k : T) st mem :
     instr_exp ae mem ≃ (Ret (mem, addr) : ctreeW Mem B (Mem * nat)) ->
     instr_exp ve mem ≃ (Ret (mem, val) : ctreeW Mem B (Mem * nat)) ->
-    instr_focus sch v i (ydenote (YHeapWrite ae ve) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ !ae := ve }> ;; k) st mem ≃
     (log (update_heap addr val mem) ;; instr_focus sch v i k st (update_heap addr val mem)).
   Proof.
     unfold instr_exp, instr_stateE; intros Ha Hv; cbn [ydenote].
@@ -188,7 +191,7 @@ Section Equations.
 
   Lemma yfocus_heap_free n (v : P (S n)) i ae addr (k : T) st mem :
     instr_exp ae mem ≃ (Ret (mem, addr) : ctreeW Mem B (Mem * nat)) ->
-    instr_focus sch v i (ydenote (YHeapFree ae) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ free ae }> ;; k) st mem ≃
     (log (free_heap addr mem) ;; instr_focus sch v i k st (free_heap addr mem)).
   Proof.
     unfold instr_exp, instr_stateE; intros Ha; cbn [ydenote].
@@ -198,20 +201,20 @@ Section Equations.
   Qed.
 
   Lemma yfocus_ite n (v : P (S n)) i c t e (k : T) st mem :
-    instr_focus sch v i (ydenote (YIf c t e) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem ≃
     ('(mem', bv) <- instr_comp c mem ;;
      instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem').
   Proof. cbn [ydenote]; rewrite bind_bind; apply instr_focus_prefix. Qed.
 
   Lemma yfocus_while n (v : P (S n)) i c b (k : T) st mem :
-    instr_focus sch v i (ydenote (YWhile c b) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ while c do b done }> ;; k) st mem ≃
     ('(mem', cv) <- instr_comp c mem ;;
      instr_focus sch v i
-       (if cv then ydenote b ;; Guard (ydenote (YWhile c b) ;; k) else k) st mem').
+       (if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k) else k) st mem').
   Proof.
-    assert (Heq : (ydenote (YWhile c b) ;; k) ≅
+    assert (Heq : (ydenote <y{ while c do b done }> ;; k) ≅
       (cv <- lift_thread (cdenote_comp c) ;;
-       if cv then ydenote b ;; Guard (ydenote (YWhile c b) ;; k) else k)).
+       if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k) else k)).
     { rewrite ydenote_while at 1; rewrite bind_bind.
       upto_bind_eq; intros [|].
       - rewrite bind_bind; upto_bind_eq; intros []; rewrite bind_guard; reflexivity.
@@ -221,12 +224,12 @@ Section Equations.
   Qed.
 
   Lemma yfocus_fork n (v : P (S n)) i t1 t2 (k : T) st mem :
-    instr_focus sch v i (ydenote (YFork t1 t2) ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ fork t1 in t2 }> ;; k) st mem ≃
     instr_focus sch ((ydenote t1 ;; k) :: v)%vector (Fin.FS i) (ydenote t2 ;; k) st mem.
   Proof. cbn [ydenote]; rewrite bind_bind; apply instr_focus_fork. Qed.
 
   Lemma yfocus_yield n (v : P (S n)) i (k : T) st mem :
-    instr_focus sch v i (ydenote YYield ;; k) st mem ≃
+    instr_focus sch v i (ydenote <y{ yield }> ;; k) st mem ≃
     instr_pool sch (S n) (v @ i := k) None st mem.
   Proof. cbn [ydenote]; apply instr_focus_yield. Qed.
 End Equations.
