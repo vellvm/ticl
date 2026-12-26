@@ -109,7 +109,7 @@ Section Lemmas.
       mem = mem' ->
       w = w' ->
       is_live w ->
-      <( {instr_exp v mem}, w |=R ret= {(mem', v')} w' )>.
+      <( {instr_exp <e{ v }> mem}, w |=R ret= {(mem', v')} w' )>.
   Proof.
     intros; subst.
     unfold instr_exp, instr_stateE; cbn.
