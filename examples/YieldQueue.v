@@ -1,5 +1,8 @@
 From Stdlib Require Import Fin Vector Strings.String Lia List Arith.PeanoNat Arith.Wf_nat.
-From ExtLib Require Import Structures.Maps Data.Map.FMapAList Data.String.
+From stdpp Require base gmap fin_maps.
+Import stdpp.base (lookup).
+Import stdpp.gmap (gmap).
+Import stdpp.fin_maps (lookup_insert_eq, lookup_insert_ne).
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -39,7 +42,8 @@ From TICL Require Import
     pop, which no other thread can interrupt. *)
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations VectorNotations.
+Import TiclNotations VectorNotations.
+Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
@@ -84,8 +88,8 @@ Section RingQueue.
     unfold qrep, popped, advance, update_heap, update_store; cbn [heap store].
     split; [exact Hlen |]; split.
     - destruct (Nat.eqb (j + 1) len) eqn:He; [lia | apply Nat.eqb_neq in He; lia].
-    - split; [apply heap_lookup_add_eq |]; split; [| exact Hsep].
-      intros d Hd; rewrite heap_lookup_add_neq by lia; now apply Hcells.
+    - split; [apply lookup_insert_eq |]; split; [| exact Hsep].
+      intros d Hd; rewrite (lookup_insert_ne (heap mem)) by lia; now apply Hcells.
   Qed.
 
   Lemma top_live {X} (t : ctreeW Mem B X) (w : WorldW Mem) :
@@ -135,7 +139,7 @@ Section RingQueue.
     rewrite (instr_focus_equ sch n v i _ _ (symmetry (bind_ret_tt W)) st st eq_refl mem mem eq_refl).
     unfold worker at 1; rewrite yfocus_while.
     assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
-    { unfold instr_comp, instr_stateE; cbn.
+    { unfold instr_comp, instr_stateE; cbn -[Monad.bind].
       rewrite !bind_ret_l, interp_state_ret; reflexivity. }
     rewrite Hc, bind_ret_l.
     rewrite yfocus_seq, (pop_focus _ _ _ _ _ _ _ _ Hq).
@@ -155,7 +159,7 @@ Section RingQueue.
     intro Hl.
     assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃
                  (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
-    { unfold instr_comp, instr_stateE; cbn.
+    { unfold instr_comp, instr_stateE; cbn -[Monad.bind].
       rewrite !bind_ret_l, interp_state_ret; reflexivity. }
     rewrite Hc; apply ret_ret; auto.
   Qed.
@@ -227,14 +231,14 @@ Section RingQueue.
       pose proof Hq as (Hlen & Hj & _).
       destruct (Nat.eq_dec j p) as [-> | Hne].
       - cleft; apply var_eq; unfold popped, update_heap, update_store; cbn [store].
-        rewrite Hnl; apply Ctx.lookup_add_eq.
+        rewrite Hnl; apply lookup_insert_eq.
       - eapply (IH (rank (advance j))); [| reflexivity | now apply qrep_popped | constructor].
         subst r; unfold rank, advance.
         destruct (Nat.eqb (j + 1) len) eqn:He;
           [apply Nat.eqb_eq in He | apply Nat.eqb_neq in He];
           destruct (Nat.leb j p) eqn:Hjp;
           [apply Nat.leb_le in Hjp | apply Nat.leb_gt in Hjp
-          | apply Nat.leb_le in Hjp | apply Nat.leb_gt in Hjp]; cbn.
+          | apply Nat.leb_le in Hjp | apply Nat.leb_gt in Hjp]; cbn -[Monad.bind].
         all: repeat match goal with
                | |- context [Nat.leb ?x ?y] =>
                    let H := fresh in destruct (Nat.leb x y) eqn:H;
@@ -317,7 +321,7 @@ Section RingQueue.
       (((W ;; Ret tt) :: ((W ;; Ret tt) :: [Ret tt]%vector))%vector -- Fin.FS (Fin.FS Fin.F1))
       (wthreads [false; false]%vector)).
     { intro i.
-      repeat (apply (Fin.caseS' i); [| clear i; intro i]); cbn; try (inversion i);
+      repeat (apply (Fin.caseS' i); [| clear i; intro i]); cbn -[Monad.bind]; try (inversion i);
         apply bind_ret_tt. }
     rewrite (instr_pool_equ sch 2 _ _ Hpool None None eq_refl _ _ eq_refl _ _ eq_refl).
     eapply workers_agaf_pop; eauto.

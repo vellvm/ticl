@@ -21,7 +21,8 @@ From Stdlib Require Import Program.Tactics.
 
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations.
+Import TiclNotations.
+Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 
@@ -30,8 +31,8 @@ Local Open Scope ctree_scope.
     Note the [ctrees] pair order: [interp_state h t σ : ctree F B (Σ * X)], the state comes first. *)
 
 (** Notation for instrumented ctree formulas *)
-Notation ticllW W := (ticll (writerE W)).
-Notation ticlrW W X := (ticlr (writerE W) X).
+Abbreviation ticllW W := (ticll (writerE W)).
+Abbreviation ticlrW W X := (ticlr (writerE W) X).
 Abbreviation WorldW W := (World (writerE W)).
 
 Section StateLemmas.
@@ -88,7 +89,7 @@ Section StateLemmas.
     <( {interp_state h t σ}, w |=R ret {fun '(s,y) => R y s} )> ->
     (forall y s w', R y s w' ->
       <( {interp_state h (k y) s}, w' |= p )>) ->
-    <( {interp_state h (CTree.bind t k) σ}, w |= p )>.
+    <( {interp_state h (t >>= k) σ}, w |= p )>.
   Proof.
     intros Hret Hk; rewrite interp_state_bind.
     eapply (ticl_bind_ret (b:=b)) with (R:=fun '(s,y) => R y s).
@@ -101,7 +102,7 @@ Section StateLemmas.
     (p : ticl (writerE W) (opt (Σ * X) b)) r σ' w' :
     <( {interp_state h t σ}, w |=R ret= {(σ',r)} w' )> ->
     <( {interp_state h (k r) σ'}, w' |= p )> ->
-    <( {interp_state h (CTree.bind t k) σ}, w |= p )>.
+    <( {interp_state h (t >>= k) σ}, w |= p )>.
   Proof.
     intros Hret Hk.
     eapply (ticl_state_bind_ret (b:=b)) with
@@ -196,7 +197,7 @@ Section StateLemmas.
   Proof.
     intros * Hφ Hs Hk.
     rewrite interp_state_br in *.
-    change (Monad.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctreeW W B Y) f) in *.
+    change (Monad.bind (branch c) ?f) with (Monad.bind (CTree.branch c : ctreeW W B Y) f) in *.
     rewrite bind_branch in *.
     apply (an_br (b:=b)); [exact Hφ | |].
     - destruct Hs as (y & Hs); exists y; now apply can_step_guard.

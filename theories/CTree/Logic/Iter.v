@@ -18,7 +18,8 @@ From Stdlib Require Import Arith.Wf_nat.
 
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations CoindNotations.
+Import TiclNotations CoindNotations.
+Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 

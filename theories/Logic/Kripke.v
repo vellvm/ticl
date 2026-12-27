@@ -35,6 +35,8 @@ Local Open Scope ticl_scope.
 Delimit Scope ticl_scope with ticl.
 
 (** * Transition relation notation *)
+(** Level 0 would clash with [|] in other term notations. *)
+#[warnings="-closed-notation-not-level-0"]
 Notation "| t , w | ↦ | t' , w' | " :=
   (ktrans t w t' w')
     (at level 48,

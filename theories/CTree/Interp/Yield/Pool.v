@@ -9,7 +9,8 @@ From TICL Require Import
   CTree.Interp.Yield.Mod
   Utils.Vectors.
 
-Import CTreeNotations CoindNotations VectorNotations.
+Import CoindNotations VectorNotations.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 
@@ -92,23 +93,23 @@ Section PoolEqu.
       rewrite (ctree_eta (schedule_policy sch (S n') w (Some i) st)).
       destruct (observe (v $ i)) as [r | | t | g | Y e k | Y c k] eqn:Hv;
       destruct (observe (w $ i)) as [r2 | | t2 | g2 | Y2 e2 k2 | Y2 c2 k2] eqn:Hw;
-        try (step in Hgo; cbn in Hgo; inversion Hgo; fail).
+        try (step in Hgo; cbn -[Monad.bind] in Hgo; inversion Hgo; fail).
       + destruct r, r2.
         rewrite (schedule_policy_focused_ret sch n' v i st Hv).
         rewrite (schedule_policy_focused_ret sch n' w i st Hw).
-        cbn. constructor. apply CH. apply remove_pool_equ. exact Hvw.
+        cbn -[Monad.bind]. constructor. apply CH. apply remove_pool_equ. exact Hvw.
       + rewrite (schedule_policy_focused_stuck sch n' v i st Hv).
         rewrite (schedule_policy_focused_stuck sch n' w i st Hw).
-        cbn. constructor.
+        cbn -[Monad.bind]. constructor.
       + apply equ_step_inv in Hgo.
         rewrite (schedule_policy_focused_step sch n' v i t st Hv).
         rewrite (schedule_policy_focused_step sch n' w i t2 st Hw).
-        cbn. constructor. apply CH.
+        cbn -[Monad.bind]. constructor. apply CH.
         apply replace_pool_equ. exact Hvw. exact Hgo.
       + apply equ_guard_inv in Hgo.
         rewrite (schedule_policy_focused_guard sch n' v i g st Hv).
         rewrite (schedule_policy_focused_guard sch n' w i g2 st Hw).
-        cbn. constructor. apply CH.
+        cbn -[Monad.bind]. constructor. apply CH.
         apply replace_pool_equ. exact Hvw. exact Hgo.
       + pose proof (equ_vis_invT _ _ _ _ Hgo) as HY; subst Y2.
         pose proof (equ_vis_invE _ _ _ _ Hgo) as [He Hke]; subst e2.
@@ -116,38 +117,38 @@ Section PoolEqu.
         * destruct yld.
           rewrite (schedule_policy_focused_yield sch n' v i k st Hv).
           rewrite (schedule_policy_focused_yield sch n' w i k2 st Hw).
-          cbn. constructor. apply CH.
+          cbn -[Monad.bind]. constructor. apply CH.
           apply replace_pool_equ. exact Hvw. apply (Hke tt).
         * destruct frk.
           rewrite (schedule_policy_focused_fork sch n' v i k st Hv).
           rewrite (schedule_policy_focused_fork sch n' w i k2 st Hw).
-          cbn. constructor. apply CH.
+          cbn -[Monad.bind]. constructor. apply CH.
           apply cons_pool_equ.
           -- apply (Hke true).
           -- apply replace_pool_equ. exact Hvw. apply (Hke false).
         * rewrite (schedule_policy_focused_user_event sch n' v i usr k st Hv).
           rewrite (schedule_policy_focused_user_event sch n' w i usr k2 st Hw).
-          cbn. constructor. intro x. apply CH.
+          cbn -[Monad.bind]. constructor. intro x. apply CH.
           apply replace_pool_equ. exact Hvw. apply (Hke x).
       + pose proof (equ_br_invT _ _ _ _ Hgo) as HY; subst Y2.
         pose proof (equ_br_invE _ _ _ _ Hgo) as [Hc Hke]; subst c2.
         rewrite (schedule_policy_focused_br sch n' v i c k st Hv).
         rewrite (schedule_policy_focused_br sch n' w i c k2 st Hw).
-        cbn. constructor. intro j. apply CH.
+        cbn -[Monad.bind]. constructor. intro j. apply CH.
         apply replace_pool_equ. exact Hvw. apply Hke.
     - destruct n as [| n'].
       + rewrite (ctree_eta (schedule_policy sch 0 v None st)).
         rewrite (ctree_eta (schedule_policy sch 0 w None st)).
         rewrite !schedule_policy_empty_none.
-        cbn. reflexivity.
+        cbn -[Monad.bind]. reflexivity.
       + rewrite (ctree_eta (schedule_policy sch (S n') v None st)).
         rewrite (ctree_eta (schedule_policy sch (S n') w None st)).
         rewrite (schedule_policy_no_focus_observe n' v st), (schedule_policy_no_focus_observe n' w st).
         generalize (sched_pick sch n' st).
-        destruct (sched_arity sch n' st) as [|a]; intros pick; cbn.
-        * destruct (pick Fin.F1) as [i st']; cbn.
+        destruct (sched_arity sch n' st) as [|a]; intros pick; cbn -[Monad.bind].
+        * destruct (pick Fin.F1) as [i st']; cbn -[Monad.bind].
           constructor; intros []; apply CH; exact Hvw.
-        * constructor; intro x; destruct (pick x) as [i st']; cbn.
+        * constructor; intro x; destruct (pick x) as [i st']; cbn -[Monad.bind].
           step; constructor; intros []; apply CH; exact Hvw.
   Qed.
 End PoolEqu.
@@ -383,7 +384,7 @@ Section InstrPool.
     unfold instr_pool.
     rewrite schedule_policy_no_focus_nonempty, interp_state_br_alts_sb.
     apply br_alts_sbisim; intro a.
-    rewrite interp_state_vis; cbn.
+    rewrite interp_state_vis; cbn -[Monad.bind].
     rewrite bind_step, bind_ret_l, sbisim_guard.
     reflexivity.
   Qed.
@@ -435,7 +436,7 @@ Section InstrPool.
     instr_focus sch v i (yield ;; k) st σ ≃ instr_pool sch (S n) (v @ i := k) None st σ.
   Proof.
     assert (Heq : (yield ;; k : T) ≅ Vis (inl1 Yield) (fun _ => k)).
-    { unfold yield, CTree.trigger; cbn. rewrite bind_vis.
+    { unfold yield, CTree.trigger; cbn -[Monad.bind]. rewrite bind_vis.
       apply vis_equ_node; intros []; now rewrite bind_ret_l. }
     rewrite Heq; unfold instr_focus, instr_pool.
     rewrite (ctree_eta (schedule_policy sch (S n) _ (Some i) st)),
@@ -450,7 +451,7 @@ Section InstrPool.
     instr_focus sch (k true :: v)%vector (Fin.FS i) (k false) st σ.
   Proof.
     assert (Heq : (b <- fork ;; k b : T) ≅ Vis (inr1 (inl1 Fork)) k).
-    { unfold fork, CTree.trigger; cbn. rewrite bind_vis.
+    { unfold fork, CTree.trigger; cbn -[Monad.bind]. rewrite bind_vis.
       apply vis_equ_node; intros b; now rewrite bind_ret_l. }
     rewrite Heq; unfold instr_focus, instr_pool.
     rewrite (ctree_eta (schedule_policy sch (S n) _ (Some i) st)),
@@ -464,13 +465,13 @@ Section InstrPool.
     instr_focus sch v i (s <- get ;; k s) st σ ≃ instr_focus sch v i (k σ) st σ.
   Proof.
     assert (Heq : (s <- get ;; k s : T) ≅ Vis (inr1 (inr1 Get)) k).
-    { unfold get, CTree.trigger; cbn. rewrite bind_vis.
+    { unfold get, CTree.trigger; cbn -[Monad.bind]. rewrite bind_vis.
       apply vis_equ_node; intros s; now rewrite bind_ret_l. }
     rewrite Heq; unfold instr_focus, instr_pool.
     rewrite (ctree_eta (schedule_policy sch (S n) _ (Some i) st)),
       (schedule_policy_focused_user_event sch n _ i Get k st)
       by (rewrite Vector.nth_replace_eq; reflexivity).
-    rewrite interp_state_vis; cbn.
+    rewrite interp_state_vis; cbn -[Monad.bind].
     rewrite bind_ret_l, sbisim_guard, Vector.replace_replace_eq.
     reflexivity.
   Qed.
@@ -479,13 +480,13 @@ Section InstrPool.
     instr_focus sch v i (put σ' ;; k) st σ ≃ (log σ' ;; instr_focus sch v i k st σ').
   Proof.
     assert (Heq : (put σ' ;; k : T) ≅ Vis (inr1 (inr1 (Put σ'))) (fun _ => k)).
-    { unfold put, CTree.trigger; cbn. rewrite bind_vis.
+    { unfold put, CTree.trigger; cbn -[Monad.bind]. rewrite bind_vis.
       apply vis_equ_node; intros []; now rewrite bind_ret_l. }
     rewrite Heq; unfold instr_focus, instr_pool.
     rewrite (ctree_eta (schedule_policy sch (S n) _ (Some i) st)),
       (schedule_policy_focused_user_event sch n _ i (Put σ') (fun _ => k) st)
       by (rewrite Vector.nth_replace_eq; reflexivity).
-    rewrite interp_state_vis; cbn.
+    rewrite interp_state_vis; cbn -[Monad.bind].
     rewrite bind_bind.
     apply sbisim_clo_bind_eq; intros [].
     rewrite bind_ret_l, sbisim_guard, Vector.replace_replace_eq.

@@ -2,11 +2,8 @@ From Stdlib Require Import
   PeanoNat
   Lia.
 
-From ExtLib Require Import
-  Structures.Maps
-  RelDec
-  Data.Map.FMapAList
-  Data.String.
+From stdpp Require base.
+Import stdpp.base (Lookup, Insert, lookup, insert).
 
 From TICL Require Import
   CTree.Core
@@ -26,7 +23,8 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
+Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -94,15 +92,10 @@ Module ME.
     | Read (l: Sec) (addr: Addr): secE (option nat)
     | Write (l: Sec) (addr: Addr) (val: nat): secE unit.
 
-
-  (* Secure tagged heaps *)
-  #[local] Parameter (St: Type) 
-    (MF: Map Addr (Sec * nat) St) 
-    (OF: @MapOk Addr (Sec * nat) St eq MF).
-  #[global] Existing Instance MF.
-  #[global] Existing Instance OF.
-  
   Section MeS.
+    (** Secure tagged heaps: any store with lookup and insertion. *)
+    Context {St : Type} `{SL : Lookup Addr (Sec * nat) St}
+                        `{SI : Insert Addr (Sec * nat) St}.
     (** [B]: branch signature; the scheduler's choice is an observable binary branch *)
     Context {B: Type -> Type} `{HB: B2 -< B}.
 
@@ -131,7 +124,7 @@ Module ME.
           end
       | Write l addr v =>
           (* Set [addr] to [(l, v)] *)
-          Ret (add addr (l, v) st, tt)
+          Ret (insert addr (l, v) st, tt)
       end.
 
   (** * The syntax of secure tagged heap programs *)
@@ -204,7 +197,7 @@ Module ME.
       <( {instr_cprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_cprog; cbn; intros.
+    unfold instr_cprog; cbn -[Monad.bind]; intros.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
@@ -213,7 +206,7 @@ Module ME.
       <( {instr_cprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_cprog; cbn; intros.
+    unfold instr_cprog; cbn -[Monad.bind]; intros.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.
   
@@ -222,7 +215,7 @@ Module ME.
       <( {instr_sprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_sprog; cbn; intros.
+    unfold instr_sprog; cbn -[Monad.bind]; intros.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
@@ -231,7 +224,7 @@ Module ME.
       <( {instr_sprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_sprog; cbn; intros.
+    unfold instr_sprog; cbn -[Monad.bind]; intros.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.  
   
@@ -240,7 +233,7 @@ Module ME.
       <( {instr_sprog (k r) m'}, w' |= ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AN ψ )>.
   Proof.
-    unfold instr_sprog; cbn; intros.
+    unfold instr_sprog; cbn -[Monad.bind]; intros.
     eapply an_state_bind_l_eq; eauto with ticl.
   Qed.
 
@@ -251,7 +244,7 @@ Module ME.
       <( {instr_sprog b m}, w |= ψ )> ->
       <( {instr_sprog (SBr a b) m}, w |= φ AN ψ )>.
   Proof.
-    unfold instr_sprog; cbn; intros.
+    unfold instr_sprog; cbn -[Monad.bind]; intros.
     unfold brS2.
     apply (an_state_brS _ _ _ true); split; eauto with ticl.
     intros []; eauto with ticl.
@@ -262,7 +255,7 @@ Module ME.
       <( {instr_cprog p m}, w |= ψ )> ->
       <( {instr_sprog (SCall p) m}, w |= ψ )>.
   Proof.
-    unfold instr_sprog, instr_cprog; cbn; intros; eauto with ticl.
+    unfold instr_sprog, instr_cprog; cbn -[Monad.bind]; intros; eauto with ticl.
   Qed.
 
   Lemma ticl_cprog_if{P Q X} {b : bool}: forall (c: {P} + {Q}) (t e: CProg X) m w (ψ : ticl (writerE SecObs) (opt (St * X) b)),
@@ -272,7 +265,7 @@ Module ME.
       end ->
       <( {instr_cprog (CIf c t e) m}, w |= ψ )>.
   Proof.
-    unfold instr_cprog; cbn; intros []; intros; eauto with ticl.
+    unfold instr_cprog; cbn -[Monad.bind]; intros []; intros; eauto with ticl.
   Qed.
   
   (** Invariance lemmas, uses [ag_state_iter] from [State.v]. Take [φ := ψ] for a
@@ -287,7 +280,7 @@ Module ME.
               exists s', w' = Observed s' /\ R i' m' s' }) )>) ->
       <( {instr_sprog (SLoop i b) m}, {Observed s} |=L AG ψ )>.
   Proof.
-    unfold instr_sprog; cbn.
+    unfold instr_sprog; cbn -[Monad.bind].
     intros.
     eapply ag_state_iter with (φ:=φ)
       (R:=fun (i : X) (m : St) (w : WorldW SecObs) =>

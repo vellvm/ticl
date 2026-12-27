@@ -3,11 +3,10 @@ From Stdlib Require Import
   Strings.String
   Arith.PeanoNat.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList
-  Data.Nat
-  Data.String.
+From stdpp Require gmap strings.
+Import stdpp.base (lookup, insert, delete).
+Import stdpp.gmap (gmap).
+Import stdpp.fin_maps (map_fold).
 
 From TICL Require Import
   CTree.Core
@@ -19,7 +18,8 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations.
+Import CTree.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
 
@@ -31,62 +31,24 @@ Local Open Scope nat_scope.
 Import Ctx.
 
 (** A context is a map from strings to natural numbers *)
-Definition Store := alist string nat.
-Definition Heap := alist nat nat.
-
-(** Heap cells are keyed by equality on addresses.  ExtLib declares a [RelDec]
-    instance for every order on [nat], and instance resolution would
-    otherwise key the heap by [ge]. *)
-#[global] Instance Map_heap : Map nat nat Heap :=
-  @Map_alist nat (@eq nat) ExtLib.Data.Nat.RelDec_eq nat.
-#[global] Instance MapOk_heap : MapOk (@eq nat) Map_heap :=
-  @MapLaws_alist nat (@eq nat) ExtLib.Data.Nat.RelDec_eq nat
-    ExtLib.Data.Nat.RelDecCorrect_eq _ _ _.
+Definition Store := Ctx.Ctx.
+Definition Heap := gmap nat nat.
 
 Record Mem := { store: Store; heap: Heap }.
 
 Abbreviation memE := (stateE Mem).
-Opaque lookup.
 
 (** Convenience: update just the store, preserving the heap *)
 Definition update_store (x: string) (v: nat) (mem: Mem) : Mem :=
-  {| store := add x v (store mem); heap := heap mem |}.
+  {| store := insert x v (store mem); heap := heap mem |}.
 
 (** Convenience: update just the heap, preserving the store *)
 Definition update_heap (a: nat) (v: nat) (mem: Mem) : Mem :=
-  {| store := store mem; heap := add a v (heap mem) |}.
+  {| store := store mem; heap := insert a v (heap mem) |}.
 
 (** Convenience: remove a heap cell, preserving the store *)
 Definition free_heap (a: nat) (mem: Mem) : Mem :=
-  {| store := store mem; heap := remove a (heap mem) |}.
-
-(** Heap map equations *)
-Lemma heap_lookup_add_eq a (v : nat) (h : Heap) : lookup a (add a v h) = Some v.
-Proof.
-  pose proof (mapsto_add_eq (R:=@eq nat) (V:=nat) h a v) as H.
-  now apply mapsto_lookup in H.
-Qed.
-
-Lemma heap_lookup_add_neq a b (v : nat) (h : Heap) :
-  b <> a -> lookup a (add b v h) = lookup a h.
-Proof.
-  intros Hne.
-  destruct (lookup a (add b v h)) eqn:Hc;
-    destruct (lookup a h) eqn:Hr; rewrite ?mapsto_lookup in *.
-  - apply mapsto_add_neq with (R:=eq) in Hc; auto.
-    rewrite <- mapsto_lookup in *.
-    rewrite Hc in Hr; inv Hr; auto.
-  - apply mapsto_add_neq with (R:=eq) in Hc; auto.
-    rewrite <- mapsto_lookup in Hc.
-    rewrite Hc in Hr; inv Hr.
-  - rewrite mapsto_add_neq with (R:=eq) in Hr.
-    rewrite <- mapsto_lookup in Hr.
-    rewrite Hc in Hr; inv Hr.
-    apply Hne.
-  - reflexivity.
-    Unshelve.
-    all: try exact eq; typeclasses eauto.
-Qed.
+  {| store := store mem; heap := delete a (heap mem) |}.
 
 (** * The syntax of expressions and comparisons *)
 Inductive CExp :=
@@ -105,18 +67,16 @@ Variant CComp :=
   | CLe (l r: CExp)
   | CLt  (l r: CExp).
 
-(** Helper: compute the next fresh heap address *)
-Fixpoint fresh_addr (h: alist nat nat) : nat :=
-  match h with
-  | nil => 0
-  | cons (k, _) rest => Nat.max (S k) (fresh_addr rest)
-  end.
+(** Helper: the next fresh heap address, one past the greatest live address
+    (0 for the empty heap).  Independent of the traversal order. *)
+Definition fresh_addr (h : Heap) : nat :=
+  map_fold (fun (k _ acc : nat) => Nat.max (S k) acc) 0 h.
 
 (** Helper: initialize n consecutive heap cells starting at base *)
 Fixpoint heap_init (base n: nat) (h: Heap) : Heap :=
   match n with
   | 0 => h
-  | S n' => add base 0 (heap_init (S base) n' h)
+  | S n' => insert base 0 (heap_init (S base) n' h)
   end.
 
 Section Denotation.

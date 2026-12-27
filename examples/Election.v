@@ -22,7 +22,8 @@ From Equations Require Import Equations.
 
 Set Implicit Arguments.
 
-Import TiclNotations CTreeNotations CTree.
+Import TiclNotations CTree.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 Local Open Scope ticl_scope.
@@ -74,7 +75,7 @@ Module ElectionDefs(C: Cyclic).
   Proof.
     intros.
     unfold recv.
-    rewrite interp_state_trigger; cbn.
+    rewrite interp_state_trigger; cbn; fold_monad_bind.
     rewrite bind_bind.
     apply (au_log (b:=true)); [assumption | csplit; eauto with ticl | csplit; eauto with ticl |].
     rewrite bind_ret_l, sbisim_guard.
@@ -89,7 +90,7 @@ Module ElectionDefs(C: Cyclic).
   Proof.
     intros.
     unfold send.
-    rewrite interp_state_trigger; cbn.
+    rewrite interp_state_trigger; cbn; fold_monad_bind.
     rewrite bind_ret_l, sbisim_guard.
     cleft.
     apply ret_ret; eauto with ticl.
@@ -109,7 +110,7 @@ Module ElectionDefs(C: Cyclic).
         (* [left] neighbor proposed a candidate, do not support her. *)
         | Lt => Ret tt
         (* I am the leader, but only I know. Tell my [right] and return. *)
-        | Eq => send id (Elected id)
+        | Datatypes.Eq => send id (Elected id)
         end
     | Elected leader =>
         (* I am a follower and know the [leader] *)
@@ -182,7 +183,7 @@ Module Election3.
         (* [left] neighbor proposed a candidate, do not support her. *)
         | Lt => m' = m
         (* I am the leader, but only I know. Tell my [right] and return. *)
-        | Eq => m' = (m @ (next i) := (Elected i))
+        | Datatypes.Eq => m' = (m @ (next i) := (Elected i))
         end
     | Elected leader => m' = (m @ (next i) := (Elected leader))
     end ->

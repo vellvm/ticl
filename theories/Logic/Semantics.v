@@ -11,9 +11,6 @@ From Stdlib Require Import
 
 From Coinduction Require Import all.
 
-From ExtLib Require Import
-  Structures.Monad.
-
 From TICL Require Import
   Events.WriterE
   Utils.Utils

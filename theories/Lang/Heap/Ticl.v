@@ -3,11 +3,6 @@ From Stdlib Require Import
   Strings.String
   Arith.PeanoNat.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList
-  Data.String.
-
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -29,7 +24,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -63,7 +58,7 @@ Section Lemmas.
       <( {instr_prog <{ x := a }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_exp.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (au_state_bind_r_eq _ _ (b:=b)).
     - cleft; eauto with ticl.
     - eapply (au_state_bind_r_eq _ _ (b:=b)).
@@ -85,7 +80,7 @@ Section Lemmas.
       <( {instr_prog <{ !ae := ve }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_exp.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (au_state_bind_r_eq _ _ (b:=b)).
     - cleft; eauto with ticl.
     - eapply (au_state_bind_r_eq _ _ (b:=b)).
@@ -108,7 +103,7 @@ Section Lemmas.
       <( {instr_prog <{ free ae }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_exp.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (au_state_bind_r_eq _ _ (b:=b)).
     - cleft; eauto with ticl.
     - eapply (au_state_bind_r_eq _ _ (b:=b)).
@@ -124,7 +119,7 @@ Section Lemmas.
       <( {instr_prog <{ a ;;; b }> mem}, w |=R ψ AN φ )>.
   Proof.
     unfold instr_prog.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (an_state_bind_r_eq _ _ (b:=true)); eauto.
   Qed.
 
@@ -135,7 +130,7 @@ Section Lemmas.
       <( {instr_prog <{ a ;;; b }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (au_state_bind_r_eq _ _ (b:=suffix)); eauto.
   Qed.
 
@@ -148,7 +143,7 @@ Section Lemmas.
       <( {instr_prog <{ a ;;; b }> mem}, w |=L AG ψ )>.
   Proof.
     unfold instr_prog.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply ag_state_bind_r_eq with (φ:=φ); eauto.
   Qed.
 
@@ -164,7 +159,7 @@ Section Lemmas.
       <( {instr_prog <{ if c then t else f }> mem}, w |= φ AU ψ )>.
   Proof.
     unfold instr_prog, instr_comp.
-    intros; cbn.
+    intros; cbn -[Monad.bind].
     eapply (au_state_bind_r_eq _ _ (b:=suffix)).
     - cleft; eauto with ticl.
     - destruct b; eauto with ticl.
@@ -179,11 +174,11 @@ Section Lemmas.
       <( {instr_prog <{ while c do t done }> mem'}, w' |= φ AU ψ )> ->
       <( {instr_prog <{ while c do t done }> mem}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_prog, instr_comp; cbn; intros.
+    unfold instr_prog, instr_comp; cbn -[Monad.bind]; intros.
     apply (au_state_iter_next_eq _ _ (b:=b)) with tt w' mem'; eauto with ticl.
     - eapply (au_state_bind_r_eq _ _ (b:=true)).
       + cleft; eauto with ticl.
-      + cbn; apply ticl_is_live in H1.
+      + cbn -[Monad.bind]; apply ticl_is_live in H1.
         eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
         cleft; apply axr_state_ret_eq; eauto with ticl.
     - apply ticl_is_live in H1; eauto with ticl.
@@ -196,7 +191,7 @@ Section Lemmas.
       <( {Ret (mem, tt): ctreeW Mem B (Mem * unit)}, w |= ψ )> ->
       <( {instr_prog <{ while c do t done }> mem}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_prog, instr_comp; cbn; intros.
+    unfold instr_prog, instr_comp; cbn -[Monad.bind]; intros.
     unfold instr_stateE; rewrite interp_state_unfold_iter.
     eapply (au_bind_r_eq (b:=b)).
     - eapply (au_state_bind_r_eq _ _ (b:=true)).
@@ -253,12 +248,12 @@ Section Lemmas.
              intros [] mem_ w_ (-> & HR_ & Hf).
              destruct (H _ HR_) as (b_ & Hb_ & HR'_).
              apply (au_state_ret _ _ (b:=true)), ret_ret; eauto with ticl.
-             exists tt; cbn; intuition (eauto with ticl).
+             exists tt; cbn -[Monad.bind]; intuition (eauto with ticl).
       + (* false *)
         left.
         eapply (au_state_bind_r_eq _ _ (b:=false)); eauto with ticl.
         * cleft; eauto with ticl.
-        * cbn.
+        * cbn -[Monad.bind].
           apply (au_state_ret _ _ (b:=false)); eauto with ticl.
   Qed.
 
@@ -299,7 +294,7 @@ Section Lemmas.
           eapply (au_state_bind_r _ _ (b:=true)) with (R:=fun _ mem'0 (w': World _) => w' = Observed mem'0 /\ Ri mem'0 /\ f mem'0 < f mem'); eauto with ticl.
           intros [] mem_ w_ (-> & HR_ & Hf).
           destruct (H1 _ HR_) as (b_ & Hb_ & HR'_).
-          apply (au_state_ret _ _ (b:=true)), ret_ret; cbn; intuition (eauto with ticl).
+          apply (au_state_ret _ _ (b:=true)), ret_ret; cbn -[Monad.bind]; intuition (eauto with ticl).
         * (* false *)
           apply (au_state_ret _ _ (b:=true)), ret_ret; intuition (eauto with ticl).
   Qed.
@@ -330,11 +325,11 @@ Section Lemmas.
     - intros [] mem' w' Hd (-> & Ht & Hc & HR); intuition.
       rewrite interp_state_bind.
       eapply (ticl_bind_ret_eq (b:=true)); eauto with ticl.
-      cbn; rewrite interp_state_bind.
+      cbn -[Monad.bind]; rewrite interp_state_bind.
       eapply (ax_au_bind_r (b:=true)); [exact HR |].
       intros [mem_ []] w'' (Hd'' & HR').
       destruct (H1 _ HR') as (? & ? & ?).
       apply (au_state_ret _ _ (b:=true)), ret_ret; eauto with ticl.
-      exists tt; subst; cbn; intuition (eauto with ticl).
+      exists tt; subst; cbn -[Monad.bind]; intuition (eauto with ticl).
   Qed.
 End Lemmas.

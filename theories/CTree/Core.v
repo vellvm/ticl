@@ -16,10 +16,6 @@
 #[global] Unset Universe Minimization ToSet.
 From Stdlib Require Import Fin.
 
-From ExtLib Require Import
-  Structures.Functor
-  Structures.Monad.
-
 From CTree Require Export
   CTree
   Eq
@@ -32,7 +28,7 @@ From TICL Require Export Utils.Utils.
 (** ctrees' state transformer [stateT S M A := S -> M (S * A)] (in [CTree.Utils.Iteration],
     copied from ITrees), used by the ctrees interpreters. *)
 Export CTree.Utils.Iteration.Monads.
-Export CTreeNotations EquNotations SBisimNotations SSimNotations.
+Export MonadNotation EquNotations SBisimNotations SSimNotations.
 
 Generalizable All Variables.
 
@@ -55,16 +51,13 @@ Abbreviation fin' n := (Fin.t (S n)).
 
 Create HintDb ctree.
 
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 
 (** TICL-only loop notations, kept from the previous TICL core. *)
-Notation "'continue'" :=
-  (Ret (inl tt))
-    (at level 60): ctree_scope.
+Notation "'continue'" := (Ret (inl tt)) : ctree_scope.
 
-Notation "'break'" :=
-  (Ret (inr tt))
-    (at level 60): ctree_scope.
+Notation "'break'" := (Ret (inr tt)) : ctree_scope.
 
 Notation "'for' i 'to' '∞' b" :=
   (CTree.forever

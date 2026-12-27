@@ -13,7 +13,8 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTreeNotations VectorNotations.
+Import VectorNotations.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 
@@ -51,14 +52,14 @@ Section Denotation.
     | YSeq l r => ydenote l ;; ydenote r
     | YIf c t e =>
         bv <- lift_thread (cdenote_comp c) ;;
-        if bv then ydenote t else ydenote e
+        if (bv : bool) then ydenote t else ydenote e
     | YWhile c b =>
         CTree.iter
           (fun _ =>
              cv <- lift_thread (cdenote_comp c) ;;
-             if cv then ydenote b ;; continue else break) tt
+             if (cv : bool) then (ydenote b ;; continue) else break) tt
     | YSkip => Ret tt
-    | YFork t1 t2 => b <- fork ;; if b then ydenote t1 else ydenote t2
+    | YFork t1 t2 => b <- fork ;; if (b : bool) then ydenote t1 else ydenote t2
     | YYield => yield
     end.
 
@@ -81,22 +82,26 @@ Notation "'<y{' p '}>'" := p (at level 0, p custom yprog at level 95) : yield_sc
 Notation "( x )" := x (in custom yprog, x at level 99) : yield_scope.
 Notation "{ x }" := x (in custom yprog at level 0, x constr) : yield_scope.
 Notation "x" := x (in custom yprog at level 0, x constr at level 0) : yield_scope.
+(** Shares its leading [constr] with the [x] embedding, hence level 0. *)
+#[warnings="-level-0-notation-not-closed"]
 Notation "x ':=' c" := (YVarWrite x c)
   (in custom yprog at level 0, x constr at level 0,
     c custom heapexp at level 95, no associativity) : yield_scope.
 Notation "'!' a ':=' v" := (YHeapWrite a v)
-  (in custom yprog at level 0, a custom heapexp at level 0,
+  (in custom yprog at level 89, a custom heapexp at level 0,
     v custom heapexp at level 95, no associativity) : yield_scope.
 Notation "'free' a" := (YHeapFree a)
   (in custom yprog at level 89, a custom heapexp at level 95) : yield_scope.
 Notation "'if' c 'then' t 'else' e" :=
   (YIf c t e) (in custom yprog at level 89, c custom heapcomp at level 0,
     t custom yprog at level 99, e custom yprog at level 99) : yield_scope.
+(** Shares its prefix with the [else] form, hence the same level. *)
+#[warnings="-closed-notation-not-level-0"]
 Notation "'if' c 'then' t 'done'" :=
   (YIf c t YSkip) (in custom yprog at level 89, c custom heapcomp at level 0,
     t custom yprog at level 99) : yield_scope.
 Notation "'while' c 'do' b 'done'" :=
-  (YWhile c b) (in custom yprog at level 89, c custom heapcomp at level 0,
+  (YWhile c b) (in custom yprog at level 0, c custom heapcomp at level 0,
     b custom yprog at level 99) : yield_scope.
 Notation "'skip'" := YSkip (in custom yprog at level 0) : yield_scope.
 Notation "'yield'" := YYield (in custom yprog at level 0) : yield_scope.
@@ -125,7 +130,7 @@ Section Equations.
   Lemma ydenote_while c b :
     ydenote (B:=B) <y{ while c do b done }> ≅
     (cv <- lift_thread (cdenote_comp c) ;;
-     if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }>) else Ret tt).
+     if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }>)) else Ret tt).
   Proof.
     cbn [ydenote]; rewrite unfold_iter at 1; rewrite bind_bind.
     upto_bind_eq; intros [|].
@@ -140,7 +145,7 @@ Section Equations.
   Proof.
     unfold instr_yprog, instr_focus; cbn [Vector.replace].
     apply instr_pool_equ; auto.
-    intro j; apply (Fin.caseS' j); [| intro z; inversion z]; cbn.
+    intro j; apply (Fin.caseS' j); [| intro z; inversion z]; cbn -[Monad.bind].
     now rewrite bind_ret_tt.
   Qed.
 
@@ -203,18 +208,18 @@ Section Equations.
   Lemma yfocus_ite n (v : P (S n)) i c t e (k : T) st mem :
     instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem ≃
     ('(mem', bv) <- instr_comp c mem ;;
-     instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem').
+     instr_focus sch v i ((if (bv : bool) then ydenote t else ydenote e) ;; k) st mem').
   Proof. cbn [ydenote]; rewrite bind_bind; apply instr_focus_prefix. Qed.
 
   Lemma yfocus_while n (v : P (S n)) i c b (k : T) st mem :
     instr_focus sch v i (ydenote <y{ while c do b done }> ;; k) st mem ≃
     ('(mem', cv) <- instr_comp c mem ;;
      instr_focus sch v i
-       (if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k) else k) st mem').
+       (if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k) st mem').
   Proof.
     assert (Heq : (ydenote <y{ while c do b done }> ;; k) ≅
       (cv <- lift_thread (cdenote_comp c) ;;
-       if cv then ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k) else k)).
+       if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k)).
     { rewrite ydenote_while at 1; rewrite bind_bind.
       upto_bind_eq; intros [|].
       - rewrite bind_bind; upto_bind_eq; intros []; rewrite bind_guard; reflexivity.

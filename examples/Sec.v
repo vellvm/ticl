@@ -16,14 +16,14 @@ From TICL Require Import
   CTree.Events.State
   Lang.MeS.
 
-From ExtLib Require Import
-  Structures.MonadState
-  Data.Monads.StateMonad
-  Structures.Maps.
+From stdpp Require base numbers.
+Import stdpp.base (Lookup, Insert, lookup, insert, decide).
+(* [EqDecision nat] provides [Decision] through this class field, an export instance. *)
+#[local] Existing Instance stdpp.base.decide_rel.
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ctree_scope.
 Local Open Scope ticl_scope.
 Local Open Scope nat_scope.
@@ -55,7 +55,14 @@ Module Sec.
               (fun _ => SRet (1 + i)))
            (SBind (SCall (bob i))
               (fun _ => SRet (1 + i)))).
-  
+
+  Section Store.
+    Context {St : Type} `{SL : Lookup Addr (Sec * nat) St}
+                        `{SI : Insert Addr (Sec * nat) St}.
+
+    Hypothesis sec_lookup_insert : forall (m : St) (i j : Addr) (lv : Sec * nat),
+      lookup j (insert i lv m) = if decide (i = j) then Some lv else lookup j m.
+
   Definition no_leak(i: Addr) (σ: St): Prop :=
     Nat.Even i -> exists v, lookup i σ = Some (L, v).
 
@@ -91,40 +98,30 @@ Module Sec.
       + apply (ticl_sprog_call (b:=true)), (ticl_cprog_if (b:=true)).
         destruct (Nat.Even_Odd_dec i); unfold instr_cprog; cbn.
         * (* Alice runs, [i] is even *)
-          rewrite interp_state_trigger; cbn.
-          change (Monad.bind ?a ?b) with (CTree.bind a b).
+          rewrite interp_state_trigger; cbn; fold_monad_bind.
           rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
              intros Heven.
              destruct (Hm0 i0 Heven) as (v & ?); exists v.
-             destruct (Nat.eq_dec i0 (S i)).
-             ++ (* i0 = S i *)
-               rewrite e0 in Heven.
-               exfalso.
-               apply Nat.Even_succ in Heven.
-               apply Nat.Even_Odd_False with i; eauto with ticl.
-             ++ (* i0 <> i *)
-               rewrite OF.(mapsto_lookup).
-               apply mapsto_add_neq with (R:=eq); auto.
-               now rewrite <- mapsto_lookup.
+             rewrite sec_lookup_insert.
+             destruct (decide (S i = i0)) as [<- | _]; [| assumption].
+             (* i0 = S i is odd *)
+             exfalso.
+             apply Nat.Even_succ in Heven.
+             apply Nat.Even_Odd_False with i; eauto with ticl.
         * (* Alice runs, [i] is odd *)
-          rewrite interp_state_trigger; cbn.
-          change (Monad.bind ?a ?b) with (CTree.bind a b).
+          rewrite interp_state_trigger; cbn; fold_monad_bind.
           rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
              intros Heven.
              destruct (Hm0 i0 Heven) as (v & ?); exists v.
-             destruct (Nat.eq_dec i0 i).
-             ++ (* i0 = i *)
-               rewrite e in Heven.
-               exfalso.
-               apply Nat.Even_Odd_False with i; eauto with ticl.
-             ++ (* i0 <> i *)
-               rewrite OF.(mapsto_lookup).
-               apply mapsto_add_neq with (R:=eq); auto.
-               now rewrite <- mapsto_lookup.
+             rewrite sec_lookup_insert.
+             destruct (decide (i = i0)) as [<- | _]; [| assumption].
+             (* i0 = i is odd *)
+             exfalso.
+             apply Nat.Even_Odd_False with i; eauto with ticl.
     - (* Bob runs, [i] is even *)
       unfold bob.
       eapply (au_sprog_bind_r (b:=true)) with (R:=fun 'tt m (w: World _) => exists s'0 : SecObs,
@@ -146,18 +143,16 @@ Module Sec.
         * apply (ticl_cprog_if (b:=true)).          
           destruct (Nat.Even_Odd_dec i); unfold instr_cprog; cbn.
           -- (* Bob runs, [i] is even *)
-             rewrite interp_state_trigger; cbn.
+             rewrite interp_state_trigger; cbn; fold_monad_bind.
              destruct (Hm0 _ e) as (v & ?).
              rewrite H1.
-             change (Monad.bind ?a ?b) with (CTree.bind a b).
              rewrite bind_bind.
              eapply (au_log (b:=true)); [auto with ticl | safe_now | safe_now |].
              rewrite bind_ret_l, sbisim_guard.
              cleft.
              apply ret_ret; eauto with ticl.
           -- (* Bob runs, [i] is odd *)
-            rewrite interp_state_trigger; cbn.
-            change (Monad.bind ?a ?b) with (CTree.bind a b).
+            rewrite interp_state_trigger; cbn; fold_monad_bind.
             destruct (lookup (S i) m') eqn:Hlook.
             ++ destruct p as (l, a).
                rewrite bind_bind.
@@ -171,5 +166,6 @@ Module Sec.
                cleft.
                apply ret_ret; eauto with ticl.
   Qed.
+  End Store.
   Print Assumptions ag_safety_sec.
 End Sec.

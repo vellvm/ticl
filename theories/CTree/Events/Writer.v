@@ -25,7 +25,7 @@ Definition log {S B}: S -> ctree (writerE S) B unit :=
 Abbreviation ctreeW Φ B := (ctree (writerE Φ) B).
 Abbreviation InstrM Φ B Σ := (stateT Σ (ctreeW Φ B)).
 
-Import CTreeNotations.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 
 (** This handler makes it easier to define event instrumentation, by a semantic handler [h]

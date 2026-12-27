@@ -14,7 +14,8 @@ From TICL Require Import
   CTree.Events.Writer
   Utils.Vectors.
 
-Import CTreeNotations VectorNotations.
+Import VectorNotations.
+Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 
@@ -144,7 +145,7 @@ Lemma interp_state_br_alts_sb {E F B : Type -> Type} {Σ : Type} `{Bn -< B}
 Proof.
   destruct m as [|m]; cbn [br_alts]; [reflexivity|].
   rewrite interp_state_br.
-  change (Monad.bind (branch ?c) ?f) with (CTree.bind (CTree.branch c : ctree F B _) f).
+  change (Monad.bind (branch ?c) ?f) with (Monad.bind (CTree.branch c : ctree F B _) f).
   rewrite bind_branch.
   apply sbisim_br_id; intro a; rewrite sbisim_guard; reflexivity.
 Qed.

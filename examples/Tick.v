@@ -16,7 +16,7 @@ From Coinduction Require Import all.
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ctree_scope.
 Local Open Scope ticl_scope.
 
@@ -54,14 +54,14 @@ Section TickTock.
     intros [] w ->.
     split.
     - tock_now.
-    - unfold CTree.map, brS2.
+    - unfold CTree.map, brS2; fold_monad_bind.
       rewrite bind_br; setoid_rewrite bind_step.
       apply (en_brS (b:=true)); split; [tock_now|].
-      exists true; cbn.
+      exists true; cbn -[Monad.bind].
       rewrite bind_br; setoid_rewrite bind_step.
       apply (eu_brS (b:=true)).
       right; split; [tock_now|].
-      exists false; cbn.
+      exists false; cbn -[Monad.bind].
       unfold tock, CTree.trigger.
       rewrite bind_vis.
       apply (eu_vis_ask (b:=true)); [constructor|].
