@@ -21,7 +21,6 @@
   (rocq-coinduction (>= 1.22))
   (rocq-equations (>= 1.3.1))
   (rocq-relation-algebra (>= 1.9.0))
-  rocq-itree
   rocq-ctree
  )
 )

@@ -3,8 +3,8 @@
     TICL's model is [ctree E B X] from the [ctrees] library (opam package
     [rocq-ctree], branch [rocq9.3]).  This module re-exports everything a TICL development needs
     (the datatype and its combinators, [equ]/[sbisim]/[ssim] and the LTS
-    [trans], the [fold]/[interp]/[interp_state] interpreters, ITree's
-    subevent machinery) and adds the few TICL-only notations. *)
+    [trans], the [fold]/[interp]/[interp_state] interpreters, the event
+    sums and subevent machinery of [CTree.Event]) and adds the few TICL-only notations. *)
 #[global] Set Warnings "-intuition-auto-with-star".
 (** [ctrees] is universe polymorphic throughout; every TICL definition over
     [ctree] must be too, otherwise monomorphic universe instances fail to
@@ -27,16 +27,11 @@ From CTree Require Export
   Interp.FoldCTree
   Interp.FoldStateT.
 
-From ITree Require Export
-  Basics.Basics
-  Core.Subevent
-  Indexed.Sum
-  Indexed.Function.
-
 From TICL Require Export Utils.Utils.
 
-(** ITree's state transformer [stateT S M A := S -> M (S * A)], used by the ctrees interpreters. *)
-Export Basics.Monads.
+(** ctrees' state transformer [stateT S M A := S -> M (S * A)] (in [CTree.Utils.Iteration],
+    copied from ITrees), used by the ctrees interpreters. *)
+Export CTree.Utils.Iteration.Monads.
 Export CTreeNotations EquNotations SBisimNotations SSimNotations.
 
 Generalizable All Variables.

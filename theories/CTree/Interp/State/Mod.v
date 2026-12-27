@@ -28,7 +28,7 @@ Generalizable All Variables.
 (** Interpret [stateE Σ] events into the writer monad with ghost-state [Σ].
     The explicit universes keep the event codomain universe [v] separate from
     the state universe [u]: minimization would otherwise collapse them, and
-    [get]/[put] (typed through ITree's monomorphic [-<]) could not be passed. *)
+    [get]/[put] (typed through ctrees' monomorphic [-<]) could not be passed. *)
 Definition instr_stateE {Σ : Type} {B : Type -> Type} {X : Type}
   (t: ctree (stateE Σ) B X) (σ: Σ): ctreeW Σ B (Σ * X) :=
   interp_state (h_stateW (B:=B)) t σ.
