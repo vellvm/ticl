@@ -17,11 +17,10 @@
  (depends
   (rocq-core (>= 9.3))
   (rocq-stdlib (>= 9.2))
-  (coq-ext-lib (>= 0.11.3))
+  (rocq-stdpp (>= 1.13.0))
   (rocq-coinduction (>= 1.22))
   (rocq-equations (>= 1.3.1))
   (rocq-relation-algebra (>= 1.9.0))
-  rocq-itree
   rocq-ctree
  )
 )

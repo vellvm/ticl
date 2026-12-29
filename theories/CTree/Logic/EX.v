@@ -16,7 +16,7 @@ From TICL Require Import
 Set Implicit Arguments.
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations.
+Import TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
   

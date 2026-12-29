@@ -3,11 +3,6 @@ From Stdlib Require Import
   Strings.String
   Arith.PeanoNat.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList
-  Data.String.
-
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -29,7 +24,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.

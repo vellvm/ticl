@@ -15,9 +15,10 @@ From TICL Require Import
   Utils.Maps
   Lang.StImp.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList.
+From stdpp Require base gmap fin_maps.
+Import stdpp.base (lookup, insert, empty).
+Import stdpp.gmap (gmap).
+Import stdpp.fin_maps (lookup_insert_eq, lookup_insert_ne).
 
 From Stdlib Require Import
   Lia
@@ -25,7 +26,7 @@ From Stdlib Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -48,7 +49,7 @@ Module P25.
 
   (** StImp is deterministic: the branch signature [B] is arbitrary. *)
   Lemma toy_spec {B: Type -> Type}: forall cval N,
-      let init := add c cval empty in
+      let init := insert c cval (empty : Ctx) in
       <( {instr_prog (B:=B) toy init}, {Observed init} |=L var c <= N \/ AF (var r >= N) )>.
   Proof.
     intros.
@@ -97,11 +98,12 @@ Module P25.
                      +++ csplit; eauto with ticl.
                  --- eapply (au_cprog_assgn (suffix:=false)).
                      +++ eapply axr_cexp_add; eauto with ticl; try lia.
-                         rewrite lookup_add_neq; eauto with ticl; try lia.
+                         rewrite (lookup_insert_ne ctx) by exact Hcr; eauto with ticl; try lia.
                      +++ auto with ticl.
                      +++ csplit; eauto with ticl.
                      +++ csplit; eauto with ticl.
                      +++ eapply var_ge with (vr+1); eauto with ticl; try lia.
+                         apply lookup_insert_eq.
                ** (* n = S n0, c > 1 *)
                  right.
                  eapply (au_cprog_seq (suffix:=true)).
@@ -112,7 +114,7 @@ Module P25.
                      +++ csplit; eauto with ticl.
                  --- eapply (au_cprog_assgn (suffix:=true)).
                      +++ eapply axr_cexp_add; eauto with ticl; try lia.
-                         rewrite lookup_add_neq; eauto with ticl; try lia.
+                         rewrite (lookup_insert_ne ctx) by exact Hcr; eauto with ticl; try lia.
                      +++ auto with ticl.
                      +++ csplit; eauto with ticl.
                      +++ csplit; eauto with ticl.
@@ -120,7 +122,7 @@ Module P25.
                          *** apply assert1_add_neq; eauto with ticl; try lia.
                              apply assert1_add_eq; eauto with ticl; try lia.
                          *** apply assert2_add_l; eauto with ticl; try lia.
-                         *** rewrite lookup_add_eq; eauto with ticl; try lia.
+                         *** rewrite (lookup_insert_eq (insert c n ctx)); eauto with ticl; try lia.
                              rewrite Hr; eauto with ticl; try lia.
   Qed.
 

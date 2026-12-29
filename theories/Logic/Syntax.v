@@ -30,8 +30,8 @@ Arguments Cg {E} q p.
 Arguments CAnd {E i} p r.
 Arguments COr {E i} p r.
 
-Notation ticll E := (ticl E None).
-Notation ticlr E X := (ticl E (Some (X : Type))).
+Abbreviation ticll E := (ticl E None).
+Abbreviation ticlr E X := (ticl E (Some (X : Type))).
 (** The index of a formula over trees returning [X]: [opt X true] for a suffix
     formula, [opt X false] for a prefix one.  Statements generic in [b] hold for
     both, with the suffix index tied to the trees' result type. *)
@@ -140,7 +140,7 @@ Module TiclNotations.
 
   Notation "'now' p" := (CNow p) (in custom ticl at level 74) : ticl_scope.
   Notation "'pure'" := (CNow (fun w => w = Pure))
-    (in custom ticl at level 74) : ticl_scope.
+    (in custom ticl at level 0) : ticl_scope.
   Notation "'act' R" := (CNow (act_with R))
     (in custom ticl at level 74) : ticl_scope.
   Notation "'pas' R" := (CNow (pas_with R))

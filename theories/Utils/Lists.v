@@ -40,7 +40,7 @@ Definition rotlN {A} (n : nat) (l : list A) : list A :=
 
 (** Zero-based FIRST matching position. Duplicate payloads are allowed.
     The comparator is explicit: clients can use [Nat.eqb] or their existing
-    [RelDec] equality without installing another equality instance. Only the
+    equality test without installing another equality instance. Only the
     lemmas connecting matches to propositional equality require correctness. *)
 Fixpoint find_index {A} (eqb : A -> A -> bool) (t : A) (l : list A) : option nat :=
   match l with

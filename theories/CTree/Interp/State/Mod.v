@@ -1,6 +1,4 @@
-From ExtLib Require Export
-  Structures.MonadState
-  Structures.Monad.
+From CTree.Utils Require Export Classes.
 
 From TICL Require Import
   CTree.Core
@@ -10,7 +8,6 @@ From TICL Require Import
 From Coinduction Require Import all.
 From Stdlib Require Import Morphisms.
 
-Import CTreeNotations.
 Local Open Scope ctree_scope.
 
 Set Implicit Arguments.
@@ -28,7 +25,7 @@ Generalizable All Variables.
 (** Interpret [stateE Σ] events into the writer monad with ghost-state [Σ].
     The explicit universes keep the event codomain universe [v] separate from
     the state universe [u]: minimization would otherwise collapse them, and
-    [get]/[put] (typed through ITree's monomorphic [-<]) could not be passed. *)
+    [get]/[put] (typed through ctrees' monomorphic [-<]) could not be passed. *)
 Definition instr_stateE {Σ : Type} {B : Type -> Type} {X : Type}
   (t: ctree (stateE Σ) B X) (σ: Σ): ctreeW Σ B (Σ * X) :=
   interp_state (h_stateW (B:=B)) t σ.
@@ -43,7 +40,6 @@ Section InterpStateTicl.
     (h e s >>= k).
   Proof.
     rewrite interp_state_trigger.
-    change (Monad.bind ?a ?b) with (CTree.bind a b).
     rewrite bind_bind.
     apply sbisim_clo_bind_eq; intro result.
     rewrite bind_guard, sbisim_guard, bind_ret_l; reflexivity.
@@ -69,7 +65,7 @@ Section InterpStateTicl.
     interp_state h (BrS c k) s ≃ BrS c (fun y => interp_state h (k y) s).
   Proof.
     rewrite interp_state_br.
-    change (Monad.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctree F B Y) f).
+    change (CTree.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctree F B Y) f).
     rewrite bind_branch.
     apply sbisim_br_id; intros y.
     rewrite sbisim_guard, interp_state_step.

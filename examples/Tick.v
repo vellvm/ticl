@@ -16,7 +16,7 @@ From Coinduction Require Import all.
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ctree_scope.
 Local Open Scope ticl_scope.
 

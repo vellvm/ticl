@@ -9,7 +9,7 @@ From TICL Require Import
   CTree.Interp.Yield.Mod
   Utils.Vectors.
 
-Import CTreeNotations CoindNotations VectorNotations.
+Import CoindNotations VectorNotations.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 

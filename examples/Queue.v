@@ -13,26 +13,25 @@ From TICL Require Import
   Lang.MeQ
   Utils.Lists.
 
-From ExtLib Require Export
-  Structures.MonadState
-  Data.Monads.StateMonad.
-
 From Stdlib Require Import
   Lia
   List.
 
-From ExtLib Require Import RelDec.
+From stdpp Require base decidable.
+Import stdpp.base (EqDecision).
+Import stdpp.decidable (bool_decide, bool_decide_eq_true, bool_decide_eq_false, bool_decide_eq_false_2).
+(* [EqDecision] provides [Decision] through this class field, an export instance. *)
+#[local] Existing Instance stdpp.base.decide_rel.
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations ListNotations.
+Import CTree TiclNotations ListNotations.
 Local Open Scope ctree_scope.
 Local Open Scope ticl_scope.
 Local Open Scope list_scope.
 
 Module Queue.
   Include ME.
-  Infix "=?" := (rel_dec) (at level 75).
 
   (* Ex2: Rotate a queue (pop an element from head, add it to tail) *)
   Definition rotate: CProg unit :=
@@ -44,24 +43,28 @@ Module Queue.
               (fun 'tt => CRet (Some tt)))).
               
 
+  Section Rotate.
+  Context `{HDec : EqDecision T}.
+  Local Abbreviation payload_eqb := (fun x y : T => bool_decide (x = y)).
+
   Theorem rotate_agaf_pop {B: Type -> Type}: forall q i (nl: T),
-      find_index (@rel_dec T eq HDec) nl q = Some i ->
+      find_index payload_eqb nl q = Some i ->
       <( {instr_prog (B:=B) rotate q}, Pure |=L AG AF obs {fun h => h = nl} )>.
   Proof.
     intros.
     unfold rotate; cbn. 
     apply ag_qprog_invariance with (φ:=<( ⊤ )>)
-      (R:= fun q w => is_active w /\ exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i))); eauto with ticl.
+      (R:= fun q w => is_active w /\ exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index payload_eqb nl ts = Some i))); eauto with ticl.
     - split; [constructor|].
       destruct q; try solve [ inv H ].
       exists t, q; intuition.
       rewrite find_index_cons in H.
-      destruct (t =? nl) eqn:Hnl; inv H.
-      + rewrite rel_dec_correct in Hnl.
+      destruct (bool_decide (t = nl)) eqn:Hnl; inv H.
+      + apply bool_decide_eq_true in Hnl.
         left; eauto with ticl.
       + right.
-        destruct (find_index (@rel_dec T eq HDec) nl q) eqn:Hq, i; inv H1.
-        apply neg_rel_dec_correct in Hnl; split; eauto with ticl.
+        destruct (find_index payload_eqb nl q) eqn:Hq, i; inv H1.
+        apply bool_decide_eq_false in Hnl; split; eauto with ticl.
     - exact (proj2 (equiv_au_idem _ _)).
     - clear H q.
       intros q w (Ha & h & ts & -> & [-> | (Hnl & Hi)]) Hd.
@@ -88,12 +91,12 @@ Module Queue.
                 destruct ts.
                 ** exists nl, []; eauto with ticl.
                 ** exists t, (ts ++ [nl]); split; eauto with ticl.
-                   destruct (t =? nl) eqn:Hnl.
+                   destruct (bool_decide (t = nl)) eqn:Hnl.
                    --- left.
-                       now apply rel_dec_correct.
+                       now apply bool_decide_eq_true in Hnl.
                    --- right.
-                       apply neg_rel_dec_correct in Hnl; split; eauto with ticl.
-                       apply (find_index_last_ex (@rel_dec T eq HDec) rel_dec_correct).
+                       apply bool_decide_eq_false in Hnl; split; eauto with ticl.
+                       apply (find_index_last_ex payload_eqb (fun x y : T => bool_decide_eq_true (x = y))).
       + (* h <> nl *)
         clear i.
         destruct Hi as (i & Hi).
@@ -101,9 +104,9 @@ Module Queue.
         * eapply aul_qprog_eventually with
             (Ri:=fun q w =>
                    is_active w /\
-                   exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index (@rel_dec T eq HDec) nl ts = Some i)))
+                   exists h ts, q = h :: ts /\ (h = nl \/ (h <> nl /\ exists i, find_index payload_eqb nl ts = Some i)))
             (f:=fun q =>
-                  match find_index (@rel_dec T eq HDec) nl q with
+                  match find_index payload_eqb nl q with
                   | None => length q
                   | Some v => v
                   end); eauto with ticl.
@@ -136,17 +139,17 @@ Module Queue.
                            destruct ts'; cbn; try solve [inv Hi'].
                            exists t, (ts' ++ [h']); split; eauto with ticl.
                            rewrite find_index_cons in Hi'.
-                           destruct (t =? nl) eqn:Hnl''; inv Hi'.
-                           *** rewrite rel_dec_correct in Hnl''; subst.
+                           destruct (bool_decide (t = nl)) eqn:Hnl''; inv Hi'.
+                           *** apply bool_decide_eq_true in Hnl''; subst.
                                now left.
                            *** right; split.
-                               ---- now apply neg_rel_dec_correct in Hnl''.
-                               ---- destruct (find_index (@rel_dec T eq HDec) nl ts') eqn:Hts'; inv H0.
+                               ---- now apply bool_decide_eq_false in Hnl''.
+                               ---- destruct (find_index payload_eqb nl ts') eqn:Hts'; inv H0.
                                     exists n.
                                     now apply find_index_app_l.
                        +++ (* variant *)
-                         apply rel_dec_neq_false with (r:=HDec) in Hnl'; [|typeclasses eauto].
-                         rewrite Hnl', Hi'; cbn.
+                         pose proof (bool_decide_eq_false_2 (h' = nl) Hnl') as Hmiss.
+                         rewrite Hmiss, Hi'; cbn.
                          erewrite find_index_app_l; eauto with ticl.
         * eapply (ax_qprog_bind_r_eq (B:=B) (b:=true)).
           -- apply axr_pop_cons; eauto with ticl; csplit; eauto with ticl.
@@ -161,15 +164,16 @@ Module Queue.
                 split; [constructor|].
                 destruct ts; try solve [inv Hi].
                 exists t, (ts ++ [h]); intuition.
-                destruct (t =? nl) eqn:Hnl'; inv Hi.
-                ** rewrite rel_dec_correct in Hnl'; subst; eauto with ticl.
+                destruct (bool_decide (t = nl)) eqn:Hnl'; inv Hi.
+                ** apply bool_decide_eq_true in Hnl'; subst; eauto with ticl.
                 ** right.
                    rewrite Hnl' in H0.
-                   destruct (find_index (@rel_dec T eq HDec) nl ts) eqn:Hts; inv H0.
+                   destruct (find_index payload_eqb nl ts) eqn:Hts; inv H0.
                    split.
-                   --- now apply neg_rel_dec_correct.
+                   --- now apply bool_decide_eq_false in Hnl'.
                    --- exists n.
                        now apply find_index_app_l.
   Qed.
+  End Rotate.
 End Queue.
 

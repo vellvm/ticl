@@ -22,7 +22,7 @@ From Equations Require Import Equations.
 
 Set Implicit Arguments.
 
-Import TiclNotations CTreeNotations CTree.
+Import TiclNotations CTree.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 Local Open Scope ticl_scope.
@@ -109,7 +109,7 @@ Module ElectionDefs(C: Cyclic).
         (* [left] neighbor proposed a candidate, do not support her. *)
         | Lt => Ret tt
         (* I am the leader, but only I know. Tell my [right] and return. *)
-        | Eq => send id (Elected id)
+        | Datatypes.Eq => send id (Elected id)
         end
     | Elected leader =>
         (* I am a follower and know the [leader] *)
@@ -182,7 +182,7 @@ Module Election3.
         (* [left] neighbor proposed a candidate, do not support her. *)
         | Lt => m' = m
         (* I am the leader, but only I know. Tell my [right] and return. *)
-        | Eq => m' = (m @ (next i) := (Elected i))
+        | Datatypes.Eq => m' = (m @ (next i) := (Elected i))
         end
     | Elected leader => m' = (m @ (next i) := (Elected leader))
     end ->

@@ -15,7 +15,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations CoindNotations.
+Import TiclNotations CoindNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 
@@ -296,7 +296,7 @@ Section BindLemmas.
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl E (opt X b)) R,
       <( t, w |=R ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= p )>) ->
-      <( {CTree.bind t k}, w |= p )>.
+      <( {t >>= k}, w |= p )>.
   Proof.
     intros * Hret Hk; apply ret_same_step in Hret as (x & HR & Hss).
     eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
@@ -305,7 +305,7 @@ Section BindLemmas.
   Theorem ticl_bind_ret_eq {X Y} {b : bool} :
     forall (t : ctree E B Y) (k : Y -> ctree E B X) w (p : ticl E (opt X b)) r wr,
       <( t, w |=R ret= r wr )> ->
-      <( {k r}, wr |= p )> -> <( {CTree.bind t k}, w |= p )>.
+      <( {k r}, wr |= p )> -> <( {t >>= k}, w |= p )>.
   Proof.
     intros * Hret Hk; eapply ticl_bind_ret; [exact Hret |].
     now intros y z [<- <-].
@@ -316,7 +316,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi AN ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= psi )>) ->
-      <( {CTree.bind t k}, w |= phi AN psi )>.
+      <( {t >>= k}, w |= phi AN psi )>.
   Proof.
     intros * H Hk; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_an.
     split; [now apply ticll_bind_l | split].
@@ -334,7 +334,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R {Cu q phi <( ret R )>} )> ->
       (forall y w', R y w' -> <( {k y}, w' |= {Cu q phi psi} )>) ->
-      <( {CTree.bind t k}, w |= {Cu q phi psi} )>.
+      <( {t >>= k}, w |= {Cu q phi psi} )>.
   Proof.
     intros * H Hk; destruct q.
     - assert (ND : forall (u : ctree E B Y) z,
@@ -361,7 +361,7 @@ Section BindLemmas.
         apply ticl_eu; eapply entails_same_step; [apply same_step_sym, Hss | now apply Hk].
       + destruct H as (Hp & u & z & TR & Hsource & IH).
         apply StepE; split; [now apply ticll_bind_l |].
-        exists (CTree.bind u k), z; split; [|exact IH].
+        exists (u >>= k), z; split; [|exact IH].
         apply ktrans_bind_l; [exact TR | now apply ND in Hsource].
   Qed.
 
@@ -371,7 +371,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi AU ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi AU psi )>) ->
-      <( {CTree.bind t k}, w |= phi AU psi )>.
+      <( {t >>= k}, w |= phi AU psi )>.
   Proof. apply (u_bind_r (b:=b) Q_A). Qed.
 
   (** [u_bind_r] at [EU]. *)
@@ -380,7 +380,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R phi EU ret R )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi EU psi )>) ->
-      <( {CTree.bind t k}, w |= phi EU psi )>.
+      <( {t >>= k}, w |= phi EU psi )>.
   Proof. apply (u_bind_r (b:=b) Q_E). Qed.
 
   Theorem u_bind_r_eq {X Y} {b : bool} (q : ticlq) :
@@ -388,7 +388,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R {Cu q phi <( ret= r wr )>} )> ->
       <( {k r}, wr |= {Cu q phi psi} )> ->
-      <( {CTree.bind t k}, w |= {Cu q phi psi} )>.
+      <( {t >>= k}, w |= {Cu q phi psi} )>.
   Proof.
     intros * H Hk; eapply (u_bind_r q); [exact H |]; now intros y z [<- <-].
   Qed.
@@ -399,7 +399,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R phi AU ret= r wr )> ->
       <( {k r}, wr |= phi AU psi )> ->
-      <( {CTree.bind t k}, w |= phi AU psi )>.
+      <( {t >>= k}, w |= phi AU psi )>.
   Proof. apply (u_bind_r_eq (b:=b) Q_A). Qed.
 
   (** [u_bind_r_eq] at [EU]. *)
@@ -408,7 +408,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) r wr,
       <( t, w |=R phi EU ret= r wr )> ->
       <( {k r}, wr |= phi EU psi )> ->
-      <( {CTree.bind t k}, w |= phi EU psi )>.
+      <( {t >>= k}, w |= phi EU psi )>.
   Proof. apply (u_bind_r_eq (b:=b) Q_E). Qed.
 
   Theorem ax_au_bind_r {X Y} {b : bool} :
@@ -416,7 +416,7 @@ Section BindLemmas.
       (phi : ticll E) (psi : ticl E (opt X b)) R,
       <( t, w |=R AX (phi AU ret R) )> ->
       (forall y w', R y w' -> <( {k y}, w' |= phi AU psi )>) ->
-      <( {CTree.bind t k}, w |= AX (phi AU psi) )>.
+      <( {t >>= k}, w |= AX (phi AU psi) )>.
   Proof.
     intros * H Hk; apply ticl_an in H as (Hp & Hs & Hnext); apply ticl_an.
     split; [now apply ticll_bind_l | split].

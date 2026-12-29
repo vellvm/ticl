@@ -3,10 +3,8 @@ From Stdlib Require Import
   Strings.String
   Arith.PeanoNat.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList
-  Data.String.
+From stdpp Require base.
+Import stdpp.base (lookup).
 
 From TICL Require Import
   CTree.Core
@@ -25,7 +23,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -34,7 +32,6 @@ Local Open Scope string_scope.
 
 (** * Temporal lemmas for expressions, comparisons and store observations *)
 Import Ctx.
-Opaque lookup.
 
 Section Lemmas.
   Context {B: Type -> Type}.
@@ -94,11 +91,11 @@ Section Lemmas.
   Proof.
     intros; subst b.
     Opaque Nat.ltb.
-    unfold instr_comp, instr_stateE; cbn.
+    unfold instr_comp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn.
-    rewrite H; cbn.
+    cbn -[lookup].
+    rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.
@@ -112,7 +109,7 @@ Section Lemmas.
       <( {instr_exp <e{ v }> mem}, w |=R ret= {(mem', v')} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn.
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     now apply axr_state_ret_eq.
   Qed.
 
@@ -126,10 +123,10 @@ Section Lemmas.
       <( {instr_exp <e{ c + v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn.
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn; rewrite H; cbn.
+    cbn -[lookup]; rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.
@@ -144,10 +141,10 @@ Section Lemmas.
       <( {instr_exp <e{ c - v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn.
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn; rewrite H; cbn.
+    cbn -[lookup]; rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.

@@ -1,5 +1,8 @@
 From Stdlib Require Import Fin Vector Strings.String Lia Arith.PeanoNat.
-From ExtLib Require Import Structures.Maps Data.Map.FMapAList.
+From stdpp Require base gmap fin_maps.
+Import stdpp.base (lookup).
+Import stdpp.gmap (gmap).
+Import stdpp.fin_maps (lookup_insert_eq).
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -31,7 +34,7 @@ From TICL Require Import
     [au_yprog_while] that a thread setting a heap flag exits with the flag set. *)
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations VectorNotations.
+Import TiclNotations VectorNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
@@ -108,8 +111,8 @@ Section YieldLoop.
         rewrite (fin1_eq (fst (sched_pick sch 0 st' pk))), <- (fin1_eq i).
         apply IH.
         * split; [reflexivity | split; [constructor | right]].
-          unfold update_heap; cbn [heap]; apply heap_lookup_add_eq.
-        * unfold update_heap; cbn [heap]; rewrite heap_lookup_add_eq, H0; auto.
+          unfold update_heap; cbn [heap]; apply lookup_insert_eq.
+        * unfold update_heap; cbn [heap]; rewrite (lookup_insert_eq (heap mem')), H0; auto.
       + exists false; split; [exact (flag_comp mem' 1 w' H1 ltac:(auto with ticl)) |].
         rewrite (fin1_eq i); apply (ticl_yprog_exit_last sch (b:=true)).
         cleft; apply ret_ret; auto with ticl.

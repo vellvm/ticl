@@ -3,11 +3,6 @@ From Stdlib Require Import
   Strings.String
   Arith.PeanoNat.
 
-From ExtLib Require Import
-  Structures.Maps
-  Data.Map.FMapAList
-  Data.String.
-
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -19,7 +14,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations.
+Import CTree.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
 
@@ -50,7 +45,7 @@ Section Denotation.
     | CVarWrite x e =>
         v <- cdenote_exp e;;
         m <- get ;;
-        put {| store := add x v (store m); heap := heap m |}
+        put (update_store x v m)
     | CHeapWrite a v =>
         addr <- cdenote_exp a ;;
         val <- cdenote_exp v ;;
@@ -97,11 +92,13 @@ Notation "( x )" := x (in custom heapprog, x at level 99) : heapimp_scope.
 Notation "{ x }" := x (in custom heapprog at level 0, x constr) : heapimp_scope.
 Notation "x" := x (in custom heapprog at level 0, x constr at level 0) : heapimp_scope.
 
+(** Shares its leading [constr] with the [x] embedding, hence level 0. *)
+#[warnings="-level-0-notation-not-closed"]
 Notation "x ':=' c" := (CVarWrite x c)
   (in custom heapprog at level 0, x constr at level 0,
     c custom heapexp at level 95, no associativity) : heapimp_scope.
 Notation "'!' a ':=' v" := (CHeapWrite a v)
-  (in custom heapprog at level 0, a custom heapexp at level 0,
+  (in custom heapprog at level 89, a custom heapexp at level 0,
     v custom heapexp at level 95, no associativity) : heapimp_scope.
 
 Notation "'free' a" := (CHeapFree a)
@@ -110,11 +107,13 @@ Notation "'free' a" := (CHeapFree a)
 Notation "'if' c 'then' t 'else' e" :=
   (CIf c t e) (in custom heapprog at level 89, c custom heapcomp at level 0,
     t custom heapprog at level 99, e custom heapprog at level 99) : heapimp_scope.
+(** Shares its prefix with the [else] form, hence the same level. *)
+#[warnings="-closed-notation-not-level-0"]
 Notation "'if' c 'then' t 'done'" :=
   (CIf c t CSkip) (in custom heapprog at level 89, c custom heapcomp at level 0,
     t custom heapprog at level 99) : heapimp_scope.
 Notation "'while' c 'do' b 'done'" :=
-  (CWhile c b) (in custom heapprog at level 89, c custom heapcomp at level 0,
+  (CWhile c b) (in custom heapprog at level 0, c custom heapcomp at level 0,
     b custom heapprog at level 99) : heapimp_scope.
 Notation "'skip'" :=
   (CSkip) (in custom heapprog at level 0) : heapimp_scope.

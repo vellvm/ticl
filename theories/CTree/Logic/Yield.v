@@ -22,7 +22,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTreeNotations TiclNotations VectorNotations.
+Import TiclNotations VectorNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.

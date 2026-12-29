@@ -2,11 +2,8 @@ From Stdlib Require Import
   PeanoNat
   Lia.
 
-From ExtLib Require Import
-  Structures.Maps
-  RelDec
-  Data.Map.FMapAList
-  Data.String.
+From stdpp Require base.
+Import stdpp.base (Lookup, Insert, lookup, insert).
 
 From TICL Require Import
   CTree.Core
@@ -26,7 +23,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations.
+Import CTree TiclNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -94,15 +91,10 @@ Module ME.
     | Read (l: Sec) (addr: Addr): secE (option nat)
     | Write (l: Sec) (addr: Addr) (val: nat): secE unit.
 
-
-  (* Secure tagged heaps *)
-  #[local] Parameter (St: Type) 
-    (MF: Map Addr (Sec * nat) St) 
-    (OF: @MapOk Addr (Sec * nat) St eq MF).
-  #[global] Existing Instance MF.
-  #[global] Existing Instance OF.
-  
   Section MeS.
+    (** Secure tagged heaps: any store with lookup and insertion. *)
+    Context {St : Type} `{SL : Lookup Addr (Sec * nat) St}
+                        `{SI : Insert Addr (Sec * nat) St}.
     (** [B]: branch signature; the scheduler's choice is an observable binary branch *)
     Context {B: Type -> Type} `{HB: B2 -< B}.
 
@@ -131,7 +123,7 @@ Module ME.
           end
       | Write l addr v =>
           (* Set [addr] to [(l, v)] *)
-          Ret (add addr (l, v) st, tt)
+          Ret (insert addr (l, v) st, tt)
       end.
 
   (** * The syntax of secure tagged heap programs *)

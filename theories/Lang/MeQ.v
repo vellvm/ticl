@@ -2,8 +2,6 @@ From Stdlib Require Import
   List
   Lia.
 
-From ExtLib Require Import RelDec.
-
 From TICL Require Import
   CTree.Core
   CTree.Interp.State.Mod
@@ -21,7 +19,7 @@ From TICL Require Import
 
 Generalizable All Variables.
 
-Import CTree CTreeNotations TiclNotations ListNotations.
+Import CTree TiclNotations ListNotations.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope list_scope.
@@ -43,11 +41,7 @@ Local Open Scope list_scope.
     The language is used in [examples/Queue.v] to prove the always-eventually liveness property for a round-robin queue.
 *)
 Module ME.
-  #[local] Parameter (T: Type) 
-    (HDec: RelDec (@eq T)) 
-    (HCor: RelDec_Correct HDec).
-  #[global] Existing Instance HDec.
-  #[global] Existing Instance HCor.
+  #[local] Parameter T : Type.
 
   (** Queue events, indexed by their result type: [Pop] returns [None] if the queue is empty, and [Some x] if the head of the queue is [x] *)
   Variant queueE : Type -> Type :=
@@ -124,8 +118,7 @@ Module ME.
 
     (** Unfold an interpreted trigger into its handler, up to the administrative guard. *)
     Local Ltac unfold_trigger :=
-      rewrite interp_state_trigger; cbn;
-      change (Monad.bind ?a ?b) with (CTree.bind a b).
+      rewrite interp_state_trigger; cbn.
 
     (** We lift the structural Ticl lemmas to the level of MeQ programs. *)
     (** Pop lemmas *)
