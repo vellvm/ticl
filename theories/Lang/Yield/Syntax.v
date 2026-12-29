@@ -51,14 +51,14 @@ Section Denotation.
     | YSeq l r => ydenote l ;; ydenote r
     | YIf c t e =>
         bv <- lift_thread (cdenote_comp c) ;;
-        if (bv : bool) then ydenote t else ydenote e
+        if bv then ydenote t else ydenote e
     | YWhile c b =>
         CTree.iter
           (fun _ =>
              cv <- lift_thread (cdenote_comp c) ;;
-             if (cv : bool) then (ydenote b ;; continue) else break) tt
+             if cv then (ydenote b ;; continue) else break) tt
     | YSkip => Ret tt
-    | YFork t1 t2 => b <- fork ;; if (b : bool) then ydenote t1 else ydenote t2
+    | YFork t1 t2 => b <- fork ;; if b then ydenote t1 else ydenote t2
     | YYield => yield
     end.
 
@@ -129,7 +129,7 @@ Section Equations.
   Lemma ydenote_while c b :
     ydenote (B:=B) <y{ while c do b done }> ≅
     (cv <- lift_thread (cdenote_comp c) ;;
-     if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }>)) else Ret tt).
+     if cv then (ydenote b ;; Guard (ydenote <y{ while c do b done }>)) else Ret tt).
   Proof.
     cbn [ydenote]; rewrite unfold_iter at 1; rewrite bind_bind.
     upto_bind_eq; intros [|].
@@ -207,18 +207,18 @@ Section Equations.
   Lemma yfocus_ite n (v : P (S n)) i c t e (k : T) st mem :
     instr_focus sch v i (ydenote <y{ if c then t else e }> ;; k) st mem ≃
     ('(mem', bv) <- instr_comp c mem ;;
-     instr_focus sch v i ((if (bv : bool) then ydenote t else ydenote e) ;; k) st mem').
+     instr_focus sch v i ((if bv then ydenote t else ydenote e) ;; k) st mem').
   Proof. cbn [ydenote]; rewrite bind_bind; apply instr_focus_prefix. Qed.
 
   Lemma yfocus_while n (v : P (S n)) i c b (k : T) st mem :
     instr_focus sch v i (ydenote <y{ while c do b done }> ;; k) st mem ≃
     ('(mem', cv) <- instr_comp c mem ;;
      instr_focus sch v i
-       (if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k) st mem').
+       (if cv then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k) st mem').
   Proof.
     assert (Heq : (ydenote <y{ while c do b done }> ;; k) ≅
       (cv <- lift_thread (cdenote_comp c) ;;
-       if (cv : bool) then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k)).
+       if cv then (ydenote b ;; Guard (ydenote <y{ while c do b done }> ;; k)) else k)).
     { rewrite ydenote_while at 1; rewrite bind_bind.
       upto_bind_eq; intros [|].
       - rewrite bind_bind; upto_bind_eq; intros []; rewrite bind_guard; reflexivity.

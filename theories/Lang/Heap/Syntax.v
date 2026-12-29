@@ -55,7 +55,7 @@ Section Denotation.
         h_heapimp _ (HFree addr)
     | CIf c t e =>
         bv <- cdenote_comp c ;;
-        if (bv : bool) then
+        if bv then
           cdenote_prog t
         else
           cdenote_prog e
@@ -63,7 +63,7 @@ Section Denotation.
         CTree.iter
           (fun _ =>
              cv <- cdenote_comp c ;;
-             if (cv : bool) then
+             if cv then
                bv <- cdenote_prog b ;;
                continue
              else
