@@ -41,9 +41,9 @@ opam repository add rocq-released https://rocq-prover.org/opam/released --switch
 ## Ticl dependencies
 
 Ticl's model is the choice tree (`ctree`) of the `rocq-ctree` library
-(`vellvm/ctrees`, branch `rocq9.3`). It is pinned in `rocq-ticl.opam`, so a
+(`vellvm/ctrees`, branch `no-extlib`). It is pinned in `rocq-ticl.opam`, so a
 single command installs every dependency (Rocq, dune 3.25, ctrees, coinduction,
-equations, relation-algebra, ext-lib)
+equations, relation-algebra, stdpp)
 from the root of the repository:
 
 ```bash
@@ -54,7 +54,7 @@ opam install --switch ticl-rocq9.3 --deps-only -y .
 If opam cannot resolve the pinned package, pin it explicitly and retry:
 
 ```bash
-opam pin add --switch ticl-rocq9.3 -n -y rocq-ctree.2.0-dev git+https://github.com/vellvm/ctrees.git#rocq9.3
+opam pin add --switch ticl-rocq9.3 -n -y rocq-ctree.2.0-dev git+https://github.com/vellvm/ctrees.git#no-extlib
 ```
 
 ## Building and checking Ticl proofs and documentation

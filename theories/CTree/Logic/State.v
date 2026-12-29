@@ -22,7 +22,6 @@ From Stdlib Require Import Program.Tactics.
 Generalizable All Variables.
 
 Import TiclNotations.
-Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 
@@ -197,7 +196,7 @@ Section StateLemmas.
   Proof.
     intros * Hφ Hs Hk.
     rewrite interp_state_br in *.
-    change (Monad.bind (branch c) ?f) with (Monad.bind (CTree.branch c : ctreeW W B Y) f) in *.
+    change (CTree.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctreeW W B Y) f) in *.
     rewrite bind_branch in *.
     apply (an_br (b:=b)); [exact Hφ | |].
     - destruct Hs as (y & Hs); exists y; now apply can_step_guard.

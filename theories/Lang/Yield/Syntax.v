@@ -14,7 +14,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import VectorNotations.
-Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.
 
@@ -145,7 +144,7 @@ Section Equations.
   Proof.
     unfold instr_yprog, instr_focus; cbn [Vector.replace].
     apply instr_pool_equ; auto.
-    intro j; apply (Fin.caseS' j); [| intro z; inversion z]; cbn -[Monad.bind].
+    intro j; apply (Fin.caseS' j); [| intro z; inversion z]; cbn.
     now rewrite bind_ret_tt.
   Qed.
 

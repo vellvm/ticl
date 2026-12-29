@@ -54,7 +54,7 @@ Section YieldLoop.
   Proof.
     intro Hl.
     assert (Hc : instr_comp (B:=B) <b{ 0 =? 0 }> mem ≃ (Ret (mem, true) : ctreeW Mem B (Mem * bool))).
-    { unfold instr_comp, instr_stateE; cbn -[Monad.bind]. rewrite !bind_ret_l, interp_state_ret; reflexivity. }
+    { unfold instr_comp, instr_stateE; cbn. rewrite !bind_ret_l, interp_state_ret; reflexivity. }
     rewrite Hc; apply ret_ret; auto.
   Qed.
 

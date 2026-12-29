@@ -19,11 +19,11 @@ secure memory, and distributed consensus.
 # Building
 
 TICL's model is the choice tree (`ctree`) of the [ctrees](https://github.com/vellvm/ctrees)
-library, branch `rocq9.3`. Dependencies are
+library, branch `no-extlib`. Dependencies are
 - Rocq 9.3 (`rocq-core`, `rocq-stdlib`)
 - dune 3.25 (from opam)
-- rocq-ctree (`vellvm/ctrees`, branch `rocq9.3`), pinned in `rocq-ticl.opam`
-- rocq-coinduction, rocq-equations, rocq-relation-algebra, coq-ext-lib (from opam)
+- rocq-ctree (`vellvm/ctrees`, branch `no-extlib`), pinned in `rocq-ticl.opam`
+- rocq-coinduction, rocq-equations, rocq-relation-algebra, rocq-stdpp (from opam)
 
 Install them into the current opam switch with
 ```sh

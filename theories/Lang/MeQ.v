@@ -20,7 +20,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import CTree TiclNotations ListNotations.
-Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope list_scope.
@@ -119,7 +118,7 @@ Module ME.
 
     (** Unfold an interpreted trigger into its handler, up to the administrative guard. *)
     Local Ltac unfold_trigger :=
-      rewrite interp_state_trigger; cbn -[Monad.bind]; fold_monad_bind.
+      rewrite interp_state_trigger; cbn.
 
     (** We lift the structural Ticl lemmas to the level of MeQ programs. *)
     (** Pop lemmas *)
@@ -127,7 +126,7 @@ Module ME.
         is_live w ->
         <( {instr_prog CPop nil}, w |=R ret= {(nil, None)} w )>.
     Proof.
-      intros; unfold instr_prog; cbn -[Monad.bind].
+      intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_ret_l, sbisim_guard.
       apply ret_ret; auto with ticl.
@@ -140,7 +139,7 @@ Module ME.
         <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R φ AN (φ AN ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
-      intros; unfold instr_prog; cbn -[Monad.bind].
+      intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_bind.
       apply (an_log (b:=true)); auto.
@@ -156,7 +155,7 @@ Module ME.
         <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R φ AU ret= {(ts, Some h)} {Observed h} )>.
     Proof.
-      intros; unfold instr_prog; cbn -[Monad.bind].
+      intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_bind.
       apply (au_log (b:=true)); auto.
@@ -172,7 +171,7 @@ Module ME.
         <( {log h: ctreeW T B unit}, {Wait h} |=L φ )> ->
         <( {instr_prog CPop (h::ts)}, w |=R AX (φ AU ret= {(ts, Some h)} {Observed h}) )>.
     Proof.
-      intros; unfold instr_prog; cbn -[Monad.bind].
+      intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_bind.
       apply (an_log_ask_iff (b:=true)); auto; split.
@@ -187,7 +186,7 @@ Module ME.
         is_live w ->
         <( {instr_prog (CPush x) q}, w |=R ret= {(q ++ [x], tt)} w )>.
     Proof.
-      intros; unfold instr_prog; cbn -[Monad.bind].
+      intros; unfold instr_prog; cbn.
       unfold_trigger.
       rewrite bind_ret_l, sbisim_guard.
       apply ret_ret; auto with ticl.
@@ -199,7 +198,7 @@ Module ME.
         is_live w ->
         <( {instr_prog (CRet x) q}, w |=R ret R )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros.
+      unfold instr_prog; cbn; intros.
       apply axr_state_ret; eauto with ticl.
     Qed.
 
@@ -211,7 +210,7 @@ Module ME.
         <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
         <( {instr_prog (CBind h k) q}, w |= φ AU ψ )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros.
+      unfold instr_prog; cbn; intros.
       eapply au_state_bind_r_eq; eauto with ticl.
     Qed.
 
@@ -223,10 +222,10 @@ Module ME.
         <( {instr_prog (k r) q'}, w' |= φ AU ψ )> ->
         <( {instr_prog (CBind h k) q}, w |= AX (φ AU ψ) )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros.
+      unfold instr_prog; cbn; intros.
       rewrite interp_state_bind.
       eapply (ax_au_bind_r (b:=b)); [eassumption |].
-      intros [q_ r_] w_ (Heq & <-); inv Heq; cbn -[Monad.bind]; assumption.
+      intros [q_ r_] w_ (Heq & <-); inv Heq; cbn; assumption.
     Qed.
 
     Lemma anr_qprog_bind_l{X Y}: forall (h: CProg X) (k: X -> CProg Y) q q' (r: X) w w' (φ : ticll (writerE T)) (ψ : ticlr (writerE T) (Q * Y)),
@@ -234,7 +233,7 @@ Module ME.
         <( {instr_prog (k r) q'}, w' |=R ψ )> ->
         <( {instr_prog (CBind h k) q}, w |=R φ AN ψ )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros.
+      unfold instr_prog; cbn; intros.
       eapply (an_state_bind_l_eq h_queueE q (b:=true)); eauto with ticl.
     Qed.
 
@@ -244,7 +243,7 @@ Module ME.
         <( {instr_prog (k x) q}, w |= ψ )> <->
         <( {instr_prog (CIfSome (Some x) k) q}, w |= ψ )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros; eauto.
+      unfold instr_prog; cbn; intros; eauto.
     Qed.
 
     (** While loops use the [iter] lemmas from [Iter.v] and [State.v] *)
@@ -252,7 +251,7 @@ Module ME.
         <( {instr_prog b q}, w |=L φ AU ψ )> ->
         <( {instr_prog (CUntilNone b) q}, w |=L φ AU ψ )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind]; intros.
+      unfold instr_prog; cbn; intros.
       rewrite unfold_iter, bind_bind.
       now eapply ticll_state_bind_l.
     Qed.
@@ -273,7 +272,7 @@ Module ME.
               end) ->
       <( {instr_prog (CUntilNone b) q}, w |=R φ AU ψ )>.
     Proof.
-      unfold instr_prog; intros; cbn -[Monad.bind].
+      unfold instr_prog; intros; cbn.
       eapply au_state_iter_nat with
         (Ri:=fun 'tt (q : Q) (w : WorldW T) =>
                exists (opt: option X) (q' : Q) (w' : WorldW T),
@@ -304,7 +303,7 @@ Module ME.
           <( {instr_prog b q}, w |=L φ AU ψ )>) ->
       <( {instr_prog (CUntilNone b) q}, w |=L φ AU ψ )>.
     Proof.
-      unfold instr_prog; intros; cbn -[Monad.bind].
+      unfold instr_prog; intros; cbn.
       eapply au_state_iter_prefix_nat with
         (Ri:=fun 'tt (q : Q) (w : WorldW T) =>
                entails (Q * option X) true
@@ -317,7 +316,7 @@ Module ME.
           right.
           eapply (au_state_bind_r h_queueE q' (b:=true)).
           * apply HR.
-          * cbn -[Monad.bind]; intros opt q_ w_ (x_ & Heqx_ & Hd_ & HR_ & Hf_); subst.
+          * cbn; intros opt q_ w_ (x_ & Heqx_ & Hd_ & HR_ & Hf_); subst.
             apply (au_state_ret h_queueE q_ (b:=true)); apply ret_ret; eauto with ticl.
             exists tt; intuition; eauto with ticl.
         + (* Matches *)
@@ -338,7 +337,7 @@ Module ME.
             <( {instr_prog b q}, w |=R AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>) ->
         <( {instr_prog (CUntilNone b) q}, w |=L AG ψ )>.
     Proof.
-      unfold instr_prog; cbn -[Monad.bind].
+      unfold instr_prog; cbn.
       intros.
       eapply ag_state_iter with
         (φ:=φ)
@@ -347,7 +346,7 @@ Module ME.
               entails (Q * option unit) true
                 <( AX (φ AU ret {fun '(q', r) w' => r = Some tt /\ is_live w' /\ R q' w'}) )>
                 (interp_state h_queueE (cdenote_prog b) q) w); eauto with ticl.
-      - intros [] q' w' Hd (Hl & HR); cbn -[Monad.bind] in Hl; split; [exact Hl |].
+      - intros [] q' w' Hd (Hl & HR); cbn in Hl; split; [exact Hl |].
         rewrite interp_state_bind.
         eapply (ax_au_bind_r (b:=true)); [exact HR |].
         intros [q_ r_] w'' (-> & Hd'' & HR').

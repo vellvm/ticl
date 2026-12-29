@@ -24,7 +24,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import CTree TiclNotations.
-Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -268,11 +267,11 @@ Module StImp.
     Proof.
       intros; subst b.
       Opaque Nat.ltb.
-      unfold instr_comp, instr_stateE; cbn -[Monad.bind lookup].
+      unfold instr_comp, instr_stateE; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
               rewrite interp_state_get || rewrite bind_ret_l).
-      cbn -[Monad.bind lookup].
-      setoid_rewrite H; cbn -[Monad.bind lookup].
+      cbn -[lookup].
+      setoid_rewrite H; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
       apply ret_ret; eauto with ticl.
     Qed.
@@ -286,7 +285,7 @@ Module StImp.
         <( {instr_exp v ctx}, w |=R ret= {(ctx', v')} w' )>.
     Proof.
       intros; subst.
-      unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+      unfold instr_exp, instr_stateE; cbn -[lookup].
       rewrite interp_state_ret.
       apply ret_ret; eauto with ticl.
     Qed.
@@ -301,10 +300,10 @@ Module StImp.
         <( {instr_exp [[ c + v1 ]] ctx}, w |=R ret= {(ctx', v2)} w' )>.
     Proof.
       intros; subst.
-      unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+      unfold instr_exp, instr_stateE; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
               rewrite interp_state_get || rewrite bind_ret_l).
-      cbn -[Monad.bind lookup]; setoid_rewrite H; cbn -[Monad.bind lookup].
+      cbn -[lookup]; setoid_rewrite H; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
       apply ret_ret; eauto with ticl.
     Qed.
@@ -319,10 +318,10 @@ Module StImp.
         <( {instr_exp [[ c - v1 ]] ctx}, w |=R ret= {(ctx', v2)} w' )>.
     Proof.
       intros; subst.
-      unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+      unfold instr_exp, instr_stateE; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
               rewrite interp_state_get || rewrite bind_ret_l).
-      cbn -[Monad.bind lookup]; setoid_rewrite H; cbn -[Monad.bind lookup].
+      cbn -[lookup]; setoid_rewrite H; cbn -[lookup].
       repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
       apply ret_ret; eauto with ticl.
     Qed.
@@ -337,7 +336,7 @@ Module StImp.
         <( {instr_prog [[ x := a ]] ctx}, w |=R ψ AU ret= {(insert x r ctx, tt)} {Observed (insert x r ctx)} )>.
     Proof.
       unfold instr_prog, instr_exp.
-      intros * Hexp Ha Hψ Hψ'; cbn -[Monad.bind lookup].
+      intros * Hexp Ha Hψ Hψ'; cbn -[lookup].
       eapply (au_state_bind_r_eq _ _ (b:=true)).
       - cleft; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
@@ -359,7 +358,7 @@ Module StImp.
         <( {instr_prog [[ x := a ]] ctx}, w |= ψ AU φ )>.
     Proof.
       unfold instr_prog, instr_exp.
-      intros * Hexp Ha Hψ Hψ' Hφ; cbn -[Monad.bind lookup].
+      intros * Hexp Ha Hψ Hψ' Hφ; cbn -[lookup].
       eapply (au_state_bind_r_eq _ _ (b:=suffix)).
       - cleft; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=suffix)).
@@ -379,7 +378,7 @@ Module StImp.
         <( {instr_prog [[ a ;;; b ]] ctx}, w |=R ψ AN φ )>.
     Proof.
       unfold instr_prog. 
-      intros; cbn -[Monad.bind lookup].
+      intros; cbn -[lookup].
       eapply (an_state_bind_r_eq _ _ (b:=true)); eauto.
     Qed.
     
@@ -389,7 +388,7 @@ Module StImp.
         <( {instr_prog [[ a ;;; b ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog. 
-      intros; cbn -[Monad.bind lookup].
+      intros; cbn -[lookup].
       eapply (au_state_bind_r_eq _ _ (b:=suffix)); eauto.
     Qed.
     
@@ -402,7 +401,7 @@ Module StImp.
         <( {instr_prog [[ a ;;; b ]] ctx}, w |=L AG ψ )>.
     Proof.
       unfold instr_prog. 
-      intros; cbn -[Monad.bind lookup].
+      intros; cbn -[lookup].
       eapply ag_state_bind_r_eq with (φ:=φ); eauto.
     Qed.
 
@@ -417,7 +416,7 @@ Module StImp.
         <( {instr_prog [[ if c then t else f ]] ctx}, w |= φ AU ψ )>.
     Proof.
       unfold instr_prog, instr_comp. 
-      intros; cbn -[Monad.bind lookup].
+      intros; cbn -[lookup].
       eapply (au_state_bind_r_eq _ _ (b:=suffix)).
       - cleft; eauto with ticl.
       - destruct b; eauto with ticl.
@@ -432,11 +431,11 @@ Module StImp.
         <( {instr_prog [[ while c do t done ]] ctx'}, w' |= φ AU ψ )> ->
         <( {instr_prog [[ while c do t done ]] ctx}, w |= φ AU ψ )>.
     Proof.
-      unfold instr_prog, instr_comp; cbn -[Monad.bind lookup]; intros.
+      unfold instr_prog, instr_comp; cbn -[lookup]; intros.
       apply (au_state_iter_next_eq _ _ (b:=suffix)) with tt w' ctx'; eauto with ticl.
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
         + cleft; eauto with ticl.
-        + cbn -[Monad.bind lookup]; apply ticl_is_live in H1.
+        + cbn -[lookup]; apply ticl_is_live in H1.
           eapply (au_state_bind_r_eq _ _ (b:=true)); eauto with ticl.
           cleft; axr_state_ret_eq.
       - apply ticl_is_live in H1; eauto with ticl.
@@ -448,7 +447,7 @@ Module StImp.
         <( {Ret (ctx, tt): ctreeW Ctx B (Ctx * unit)}, w |= ψ )> ->
         <( {instr_prog [[ while c do t done ]] ctx}, w |= φ AU ψ )>.
     Proof.
-      unfold instr_prog, instr_comp; cbn -[Monad.bind lookup]; intros.
+      unfold instr_prog, instr_comp; cbn -[lookup]; intros.
       unfold instr_stateE; rewrite interp_state_unfold_iter.
       eapply (au_bind_r_eq (b:=suffix)).
       - eapply (au_state_bind_r_eq _ _ (b:=true)).
@@ -509,7 +508,7 @@ Module StImp.
           left.
           eapply (au_state_bind_r_eq _ _ (b:=false)); eauto with ticl.
           * cleft; eauto with ticl.
-          * cbn -[Monad.bind lookup].
+          * cbn -[lookup].
             apply (au_state_ret _ _ (b:=false)); eauto with ticl.
     Qed.
 
@@ -576,9 +575,9 @@ Module StImp.
       - intros [] ctx' w' Hd (-> & Ht & Hc & HR); intuition.
         rewrite interp_state_bind.
         eapply ticl_bind_ret_eq; eauto with ticl.
-        cbn -[Monad.bind lookup]; rewrite interp_state_bind.
+        cbn -[lookup]; rewrite interp_state_bind.
         eapply (ax_au_bind_r (b:=true)); [exact HR |].
-        intros [ctx_ u] w'' (-> & HR'); destruct u; cbn -[Monad.bind lookup].
+        intros [ctx_ u] w'' (-> & HR'); destruct u; cbn -[lookup].
         apply (au_state_ret _ _ (b:=true)); apply ret_ret; [constructor |].
         exists tt; repeat split; apply H1; auto.
     Qed.

@@ -24,7 +24,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import CTree TiclNotations.
-Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
@@ -197,7 +196,7 @@ Module ME.
       <( {instr_cprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_cprog; cbn -[Monad.bind]; intros.
+    unfold instr_cprog; cbn; intros.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
@@ -206,7 +205,7 @@ Module ME.
       <( {instr_cprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_cprog (CBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_cprog; cbn -[Monad.bind]; intros.
+    unfold instr_cprog; cbn; intros.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.
   
@@ -215,7 +214,7 @@ Module ME.
       <( {instr_sprog h m}, w |=R φ AU ret {fun '(m, r) w => R r m w} )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_sprog; cbn -[Monad.bind]; intros.
+    unfold instr_sprog; cbn; intros.
     eapply au_state_bind_r; eauto with ticl.
   Qed.
   
@@ -224,7 +223,7 @@ Module ME.
       <( {instr_sprog (k r) m'}, w' |= φ AU ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AU ψ )>.
   Proof.
-    unfold instr_sprog; cbn -[Monad.bind]; intros.
+    unfold instr_sprog; cbn; intros.
     eapply au_state_bind_r_eq; eauto with ticl.
   Qed.  
   
@@ -233,7 +232,7 @@ Module ME.
       <( {instr_sprog (k r) m'}, w' |= ψ )> ->
       <( {instr_sprog (SBind h k) m}, w |= φ AN ψ )>.
   Proof.
-    unfold instr_sprog; cbn -[Monad.bind]; intros.
+    unfold instr_sprog; cbn; intros.
     eapply an_state_bind_l_eq; eauto with ticl.
   Qed.
 
@@ -244,7 +243,7 @@ Module ME.
       <( {instr_sprog b m}, w |= ψ )> ->
       <( {instr_sprog (SBr a b) m}, w |= φ AN ψ )>.
   Proof.
-    unfold instr_sprog; cbn -[Monad.bind]; intros.
+    unfold instr_sprog; cbn; intros.
     unfold brS2.
     apply (an_state_brS _ _ _ true); split; eauto with ticl.
     intros []; eauto with ticl.
@@ -255,7 +254,7 @@ Module ME.
       <( {instr_cprog p m}, w |= ψ )> ->
       <( {instr_sprog (SCall p) m}, w |= ψ )>.
   Proof.
-    unfold instr_sprog, instr_cprog; cbn -[Monad.bind]; intros; eauto with ticl.
+    unfold instr_sprog, instr_cprog; cbn; intros; eauto with ticl.
   Qed.
 
   Lemma ticl_cprog_if{P Q X} {b : bool}: forall (c: {P} + {Q}) (t e: CProg X) m w (ψ : ticl (writerE SecObs) (opt (St * X) b)),
@@ -265,7 +264,7 @@ Module ME.
       end ->
       <( {instr_cprog (CIf c t e) m}, w |= ψ )>.
   Proof.
-    unfold instr_cprog; cbn -[Monad.bind]; intros []; intros; eauto with ticl.
+    unfold instr_cprog; cbn; intros []; intros; eauto with ticl.
   Qed.
   
   (** Invariance lemmas, uses [ag_state_iter] from [State.v]. Take [φ := ψ] for a
@@ -280,7 +279,7 @@ Module ME.
               exists s', w' = Observed s' /\ R i' m' s' }) )>) ->
       <( {instr_sprog (SLoop i b) m}, {Observed s} |=L AG ψ )>.
   Proof.
-    unfold instr_sprog; cbn -[Monad.bind].
+    unfold instr_sprog; cbn.
     intros.
     eapply ag_state_iter with (φ:=φ)
       (R:=fun (i : X) (m : St) (w : WorldW SecObs) =>

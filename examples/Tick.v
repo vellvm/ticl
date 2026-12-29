@@ -54,14 +54,14 @@ Section TickTock.
     intros [] w ->.
     split.
     - tock_now.
-    - unfold CTree.map, brS2; fold_monad_bind.
+    - unfold CTree.map, brS2.
       rewrite bind_br; setoid_rewrite bind_step.
       apply (en_brS (b:=true)); split; [tock_now|].
-      exists true; cbn -[Monad.bind].
+      exists true; cbn.
       rewrite bind_br; setoid_rewrite bind_step.
       apply (eu_brS (b:=true)).
       right; split; [tock_now|].
-      exists false; cbn -[Monad.bind].
+      exists false; cbn.
       unfold tock, CTree.trigger.
       rewrite bind_vis.
       apply (eu_vis_ask (b:=true)); [constructor|].

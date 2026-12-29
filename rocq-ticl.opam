@@ -36,5 +36,5 @@ build: [
 dev-repo: "git+https://github.com/vellvm/ticl.git"
 x-maintenance-intent: ["(latest)"]
 pin-depends: [
-  ["rocq-ctree.2.0-dev" "git+https://github.com/vellvm/ctrees.git#rocq9.3"]
+  ["rocq-ctree.2.0-dev" "git+https://github.com/vellvm/ctrees.git#no-extlib"]
 ]

@@ -98,7 +98,7 @@ Module Sec.
       + apply (ticl_sprog_call (b:=true)), (ticl_cprog_if (b:=true)).
         destruct (Nat.Even_Odd_dec i); unfold instr_cprog; cbn.
         * (* Alice runs, [i] is even *)
-          rewrite interp_state_trigger; cbn; fold_monad_bind.
+          rewrite interp_state_trigger; cbn.
           rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
@@ -111,7 +111,7 @@ Module Sec.
              apply Nat.Even_succ in Heven.
              apply Nat.Even_Odd_False with i; eauto with ticl.
         * (* Alice runs, [i] is odd *)
-          rewrite interp_state_trigger; cbn; fold_monad_bind.
+          rewrite interp_state_trigger; cbn.
           rewrite bind_ret_l, sbisim_guard.
           cleft; apply ret_ret; eauto with ticl.
           exists s'; intuition.
@@ -143,7 +143,7 @@ Module Sec.
         * apply (ticl_cprog_if (b:=true)).          
           destruct (Nat.Even_Odd_dec i); unfold instr_cprog; cbn.
           -- (* Bob runs, [i] is even *)
-             rewrite interp_state_trigger; cbn; fold_monad_bind.
+             rewrite interp_state_trigger; cbn.
              destruct (Hm0 _ e) as (v & ?).
              rewrite H1.
              rewrite bind_bind.
@@ -152,7 +152,7 @@ Module Sec.
              cleft.
              apply ret_ret; eauto with ticl.
           -- (* Bob runs, [i] is odd *)
-            rewrite interp_state_trigger; cbn; fold_monad_bind.
+            rewrite interp_state_trigger; cbn.
             destruct (lookup (S i) m') eqn:Hlook.
             ++ destruct p as (l, a).
                rewrite bind_bind.

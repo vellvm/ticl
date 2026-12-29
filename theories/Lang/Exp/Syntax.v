@@ -19,7 +19,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import CTree.
-Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 Local Open Scope nat_scope.
 

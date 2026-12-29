@@ -1,7 +1,7 @@
 (** * TICL-side facade over the [ctrees] library.
 
     TICL's model is [ctree E B X] from the [ctrees] library (opam package
-    [rocq-ctree], branch [rocq9.3]).  This module re-exports everything a TICL development needs
+    [rocq-ctree]).  This module re-exports everything a TICL development needs
     (the datatype and its combinators, [equ]/[sbisim]/[ssim] and the LTS
     [trans], the [fold]/[interp]/[interp_state] interpreters, the event
     sums and subevent machinery of [CTree.Event]) and adds the few TICL-only notations. *)
@@ -28,7 +28,7 @@ From TICL Require Export Utils.Utils.
 (** ctrees' state transformer [stateT S M A := S -> M (S * A)] (in [CTree.Utils.Iteration],
     copied from ITrees), used by the ctrees interpreters. *)
 Export CTree.Utils.Iteration.Monads.
-Export MonadNotation EquNotations SBisimNotations SSimNotations.
+Export CTreeNotations EquNotations SBisimNotations SSimNotations.
 
 Generalizable All Variables.
 
@@ -51,7 +51,6 @@ Abbreviation fin' n := (Fin.t (S n)).
 
 Create HintDb ctree.
 
-Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 
 (** TICL-only loop notations, kept from the previous TICL core. *)

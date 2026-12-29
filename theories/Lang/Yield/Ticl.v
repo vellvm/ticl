@@ -26,7 +26,6 @@ From TICL Require Import
 Generalizable All Variables.
 
 Import TiclNotations VectorNotations.
-Local Open Scope monad_scope.
 Local Open Scope ticl_scope.
 Local Open Scope ctree_scope.
 Local Open Scope fin_vector_scope.

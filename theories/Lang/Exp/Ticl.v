@@ -91,11 +91,11 @@ Section Lemmas.
   Proof.
     intros; subst b.
     Opaque Nat.ltb.
-    unfold instr_comp, instr_stateE; cbn -[Monad.bind lookup].
+    unfold instr_comp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn -[Monad.bind lookup].
-    rewrite H; cbn -[Monad.bind lookup].
+    cbn -[lookup].
+    rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.
@@ -109,7 +109,7 @@ Section Lemmas.
       <( {instr_exp <e{ v }> mem}, w |=R ret= {(mem', v')} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     now apply axr_state_ret_eq.
   Qed.
 
@@ -123,10 +123,10 @@ Section Lemmas.
       <( {instr_exp <e{ c + v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn -[Monad.bind lookup]; rewrite H; cbn -[Monad.bind lookup].
+    cbn -[lookup]; rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.
@@ -141,10 +141,10 @@ Section Lemmas.
       <( {instr_exp <e{ c - v1 }> mem}, w |=R ret= {(mem', v2)} w' )>.
   Proof.
     intros; subst.
-    unfold instr_exp, instr_stateE; cbn -[Monad.bind lookup].
+    unfold instr_exp, instr_stateE; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret ||
             rewrite interp_state_get || rewrite bind_ret_l).
-    cbn -[Monad.bind lookup]; rewrite H; cbn -[Monad.bind lookup].
+    cbn -[lookup]; rewrite H; cbn -[lookup].
     repeat (rewrite interp_state_bind || rewrite interp_state_ret || rewrite bind_ret_l).
     apply ret_ret; eauto with ticl.
   Qed.

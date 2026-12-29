@@ -1,4 +1,4 @@
-From CTree.Utils Require Export Monad.
+From CTree.Utils Require Export Classes.
 
 From TICL Require Import
   CTree.Core
@@ -8,7 +8,6 @@ From TICL Require Import
 From Coinduction Require Import all.
 From Stdlib Require Import Morphisms.
 
-Local Open Scope monad_scope.
 Local Open Scope ctree_scope.
 
 Set Implicit Arguments.
@@ -66,7 +65,7 @@ Section InterpStateTicl.
     interp_state h (BrS c k) s ≃ BrS c (fun y => interp_state h (k y) s).
   Proof.
     rewrite interp_state_br.
-    change (Monad.bind (branch c) ?f) with (Monad.bind (CTree.branch c : ctree F B Y) f).
+    change (CTree.bind (branch c) ?f) with (CTree.bind (CTree.branch c : ctree F B Y) f).
     rewrite bind_branch.
     apply sbisim_br_id; intros y.
     rewrite sbisim_guard, interp_state_step.
@@ -80,7 +79,7 @@ Lemma interp_state_get {S B}: forall (s: S),
   interp_state (h_stateW (B:=B)) (get : ctree (stateE S) B S) s ≃ (Ret (s, s) : ctreeW S B (S * S)).
 Proof.
   intros.
-  unfold get; rewrite interp_state_trigger; cbn; fold_monad_bind.
+  unfold get; rewrite interp_state_trigger; cbn.
   rewrite bind_ret_l, sbisim_guard.
   reflexivity.
 Qed.
@@ -90,7 +89,7 @@ Lemma interp_state_put {S B}: forall (s s': S),
   interp_state (h_stateW (B:=B)) (put s' : ctree (stateE S) B unit) s ≃ (log s' ;; Ret (s', tt) : ctreeW S B (S * unit)).
 Proof.
   intros.
-  unfold put; rewrite interp_state_trigger; cbn; fold_monad_bind.
+  unfold put; rewrite interp_state_trigger; cbn.
   rewrite bind_bind.
   unfold log, CTree.trigger; rewrite ?bind_vis.
   apply sbisim_vis_id; [constructor | intros []; split; [|constructor]].
@@ -125,7 +124,7 @@ Lemma interp_indexed_emit {A Sigma E B X}
     ((CTree.trigger (inr1 (Log a)) : ctree (E +' writerE A) B unit) >>= k) (s,c) ≃
   (log (stamp a c);; interp_state (h_sum other h_indexed) (k tt) (s,S c)).
 Proof.
-  rewrite interp_state_bind, interp_state_trigger; cbn; fold_monad_bind.
+  rewrite interp_state_bind, interp_state_trigger; cbn.
   rewrite ?bind_bind.
   unfold log, CTree.trigger; rewrite ?bind_vis.
   apply sbisim_vis_id; [constructor | intros []; split; [|constructor]].
